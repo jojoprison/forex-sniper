@@ -86,6 +86,22 @@ mypy:
 
 
 # TESTS
+test-unit:
+	python -m pytest tests/unit/ -v --tb=short
+
+test-integration:
+	python -m pytest tests/integration/ -v --tb=short
+
+smoke:
+	@echo "\n\033[1;33m═══════════════════════════════════════════════════\033[0m"
+	@echo "\033[1;33m  SMOKE TESTS - Trading API\033[0m"
+	@echo "\033[1;33m  Target: $${SMOKE_TEST_URL:-http://localhost:8017}\033[0m"
+	@echo "\033[1;33m═══════════════════════════════════════════════════\033[0m\n"
+	python -m pytest tests/smoke/ -v --tb=short -x || python tests/smoke/test_smoke.py
+
+smoke-docker:
+	docker compose exec api python -m pytest tests/smoke/ -v --tb=short
+
 test-sqlite:
 	USE_TEST_DB=1 TEST_DATABASE_URL=sqlite://:memory: python -m pytest -q
 
