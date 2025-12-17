@@ -1,18 +1,27 @@
 FROM python:3.13
 
+# Install uv (fast Python package manager)
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
+
+# Configure uv: use system Python, don't create venv inside container
+ENV UV_SYSTEM_PYTHON=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+
 WORKDIR /application
 
-COPY requirements.txt requirements.txt
-RUN pip install -r requirements.txt
+# Copy requirements first for better layer caching
+COPY requirements.txt requirements-dev.txt ./
 
-# Install dev dependencies at build time if ENVIRONMENT is local (passed via build-arg)
+# Install dependencies with uv (using BuildKit cache mount for speed)
 ARG ENVIRONMENT=production
-COPY requirements-dev.txt requirements-dev.txt
-RUN if [ "$ENVIRONMENT" = "local" ] && [ -f requirements-dev.txt ]; then \
-      echo "[docker] ENVIRONMENT=local detected at build. Installing dev dependencies" && \
-      pip install -r requirements-dev.txt; \
+RUN --mount=type=cache,target=/root/.cache/uv \
+    if [ "$ENVIRONMENT" = "local" ]; then \
+      echo "[docker] ENVIRONMENT=local: Installing dev dependencies with uv" && \
+      uv pip install -r requirements-dev.txt; \
     else \
-      echo "[docker] ENVIRONMENT=$ENVIRONMENT. Skipping dev dependencies at build"; \
+      echo "[docker] ENVIRONMENT=$ENVIRONMENT: Installing production dependencies with uv" && \
+      uv pip install -r requirements.txt; \
     fi
 
 COPY . .
