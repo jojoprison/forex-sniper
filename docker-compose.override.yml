@@ -1,0 +1,30 @@
+services:
+  api:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
+
+  bot:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
+
+  celery:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
+
+  celery-beat:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
+
+  migrations:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
+
+  collectstatic:
+    profiles: [ dev ]
+    volumes:
+      - .:/application
