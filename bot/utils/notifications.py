@@ -95,12 +95,12 @@ async def notify_admins_about_error(
         return
 
     now = datetime.now(tz=UTC)
-    msg = f"\u26a0\ufe0f <b>Bot error</b>\n\n\ud83d\udcdd <b>Description:</b> {error_message}\n"
+    msg = f"<b>[ERROR] Bot error</b>\n\nDescription: {error_message}\n"
 
     if user_id is not None:
-        msg += f"\ud83d\udc64 <b>User:</b> {user_id}\n"
+        msg += f"User: {user_id}\n"
 
-    msg += f"\ud83d\udd50 <b>Time:</b> {now.strftime('%d.%m.%Y %H:%M:%S')} UTC"
+    msg += f"Time: {now.strftime('%d.%m.%Y %H:%M:%S')} UTC"
 
     for admin_id in admin_ids:
         try:

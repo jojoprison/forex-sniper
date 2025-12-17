@@ -76,7 +76,7 @@
 from bot.utils.notifications import notify_admins_sync
 
 # В view или management command
-notify_admins_sync("📊 <b>Событие:</b> описание события")
+notify_admins_sync("<b>[EVENT]</b> Description of event")
 ```
 
 ### Использование из aiogram handlers
@@ -85,7 +85,7 @@ notify_admins_sync("📊 <b>Событие:</b> описание события"
 from bot.utils.notifications import notify_admins
 
 # В async handler
-await notify_admins("📊 <b>Событие:</b> описание события", bot=bot)
+await notify_admins("<b>[EVENT]</b> Description of event", bot=bot)
 ```
 
 ### Интеграции
