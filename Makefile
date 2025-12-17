@@ -83,7 +83,7 @@ mypy:
 
 # TESTS (запуск через Docker)
 test:
-	docker compose exec api sh -c 'DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@db:5432/$$POSTGRES_DB python -m pytest tests/unit/ tests/integration/ -v --tb=short --no-cov'
+	docker compose exec api sh -c 'DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@db:5432/$$POSTGRES_DB python -m pytest -v --tb=short --no-cov'
 
 smoke:
 	@chmod +x scripts/smoke_test.sh
