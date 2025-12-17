@@ -38,6 +38,13 @@ dependencies = [
     "flower==2.0.1",
     "Telethon==1.42.0",
     "requests>=2.31.0",
+    "channels>=4.2.0",
+    "channels-redis>=4.2.0",
+    "daphne>=4.1.0",
+    "uvicorn[standard]>=0.32.0",
+    "structlog>=24.4.0",
+    "django-filter>=24.3",
+    "uvloop>=0.21.0",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +55,8 @@ dev = [
     "pytest==9.0.2",
     "pytest-cov==7.0.0",
     "pytest-django==4.11.1",
+    "pytest-asyncio>=0.24.0",
+    "websockets>=13.0",
     "ruff==0.14.9",
     "ruff-lsp==0.0.62",
 ]
@@ -111,4 +120,7 @@ DJANGO_SETTINGS_MODULE = "api.config.settings"
 addopts = "--exitfirst -vv --cov --cov-report=html --cov-fail-under=80"
 testpaths = [
     "tests",
+]
+filterwarnings = [
+    "ignore::RuntimeWarning:django.db.backends.utils",
 ]

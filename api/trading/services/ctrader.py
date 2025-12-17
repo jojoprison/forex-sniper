@@ -1,0 +1,223 @@
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+from decimal import Decimal
+from os import getenv
+from typing import TYPE_CHECKING
+
+from api.config.logging import get_logger
+from api.trading.events.handlers import handle_candle_received
+from api.trading.events.types import CandleReceived
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator
+
+logger = get_logger(__name__)
+
+CTRADER_CLIENT_ID = getenv("CTRADER_CLIENT_ID", "")
+CTRADER_CLIENT_SECRET = getenv("CTRADER_CLIENT_SECRET", "")
+CTRADER_ACCESS_TOKEN = getenv("CTRADER_ACCESS_TOKEN", "")
+CTRADER_ACCOUNT_ID = getenv("CTRADER_ACCOUNT_ID", "")
+CTRADER_HOST = getenv("CTRADER_HOST", "demo.ctraderapi.com")
+CTRADER_PORT = int(getenv("CTRADER_PORT", "5035"))
+
+
+class CTraderClient:
+    """Клиент для cTrader Open API.
+
+    cTrader Open API использует Protobuf over TCP/SSL.
+    Документация: https://help.ctrader.com/open-api/
+
+    TODO: Реализовать полную интеграцию с cTrader Open API.
+    Сейчас это заглушка с симуляцией данных для демонстрации архитектуры.
+    """
+
+    def __init__(self) -> None:
+        self.client_id = CTRADER_CLIENT_ID
+        self.client_secret = CTRADER_CLIENT_SECRET
+        self.access_token = CTRADER_ACCESS_TOKEN
+        self.account_id = CTRADER_ACCOUNT_ID
+        self.host = CTRADER_HOST
+        self.port = CTRADER_PORT
+        self._connected = False
+
+    async def connect(self) -> None:
+        """Установить соединение с cTrader API."""
+        if not self.access_token:
+            logger.warning(
+                "ctrader_no_credentials",
+                message="cTrader credentials not configured, using mock data",
+            )
+            return
+
+        logger.info(
+            "ctrader_connecting",
+            host=self.host,
+            port=self.port,
+        )
+
+        self._connected = True
+        logger.info("ctrader_connected")
+
+    async def disconnect(self) -> None:
+        """Закрыть соединение."""
+        self._connected = False
+        logger.info("ctrader_disconnected")
+
+    async def fetch_historical_candles(
+        self,
+        symbol: str,
+        limit: int = 50000,
+        timeframe: str = "M1",
+    ) -> int:
+        """Получить исторические свечи.
+
+        Args:
+            symbol: Символ валютной пары (EURUSD, USDJPY)
+            limit: Количество свечей (макс 50000)
+            timeframe: Таймфрейм (M1 = 1 минута)
+
+        Returns:
+            Количество полученных свечей
+        """
+        from api.trading.services.candles import CandleService
+
+        logger.info(
+            "fetching_historical_candles",
+            symbol=symbol,
+            limit=limit,
+            timeframe=timeframe,
+        )
+
+        if not self.access_token:
+            count = await self._generate_mock_historical_data(symbol, limit)
+            return count
+
+        return 0
+
+    async def _generate_mock_historical_data(
+        self,
+        symbol: str,
+        limit: int,
+    ) -> int:
+        """Генерация mock данных для демонстрации."""
+        from api.trading.services.candles import CandleService
+
+        logger.info(
+            "generating_mock_data",
+            symbol=symbol,
+            limit=limit,
+        )
+
+        base_prices = {
+            "EURUSD": Decimal("1.08500"),
+            "USDJPY": Decimal("149.500"),
+        }
+        base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
+
+        now = datetime.utcnow()
+        count = 0
+
+        import random
+
+        for i in range(limit):
+            timestamp = now - timedelta(minutes=limit - i)
+
+            volatility = Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            change = Decimal(str(random.uniform(-1, 1))) * volatility
+
+            open_price = base_price + change
+            high = open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            low = open_price - Decimal(str(random.uniform(0, 0.5))) * volatility
+            close = open_price + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            volume = random.randint(100, 5000)
+
+            await CandleService.save_candle(
+                symbol=symbol.upper(),
+                timestamp=timestamp.isoformat(),
+                open_price=open_price,
+                high=high,
+                low=low,
+                close=close,
+                volume=volume,
+            )
+
+            base_price = close
+            count += 1
+
+            if count % 10000 == 0:
+                logger.info(
+                    "mock_data_progress",
+                    symbol=symbol,
+                    count=count,
+                    total=limit,
+                )
+
+        logger.info(
+            "mock_data_generated",
+            symbol=symbol,
+            count=count,
+        )
+
+        return count
+
+    async def subscribe_live(self, symbol: str) -> None:
+        """Подписаться на live данные.
+
+        Args:
+            symbol: Символ валютной пары
+        """
+        logger.info("subscribing_live", symbol=symbol)
+
+        if not self.access_token:
+            await self._simulate_live_feed(symbol)
+            return
+
+    async def _simulate_live_feed(self, symbol: str) -> None:
+        """Симуляция live feed для демонстрации."""
+        import random
+        from uuid import uuid4
+
+        logger.info("starting_simulated_live_feed", symbol=symbol)
+
+        base_prices = {
+            "EURUSD": Decimal("1.08500"),
+            "USDJPY": Decimal("149.500"),
+        }
+        base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
+        correlation_id = str(uuid4())
+
+        while True:
+            volatility = Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            change = Decimal(str(random.uniform(-1, 1))) * volatility
+
+            open_price = base_price + change
+            high = open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            low = open_price - Decimal(str(random.uniform(0, 0.5))) * volatility
+            close = open_price + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            volume = random.randint(100, 5000)
+
+            event = CandleReceived(
+                correlation_id=correlation_id,
+                symbol=symbol.upper(),
+                candle_timestamp=datetime.utcnow(),
+                open=open_price,
+                high=high,
+                low=low,
+                close=close,
+                volume=volume,
+            )
+
+            await handle_candle_received(event)
+
+            base_price = close
+
+            await asyncio.sleep(60)
+
+    async def get_symbols(self) -> list[dict]:
+        """Получить список доступных символов."""
+        return [
+            {"symbol": "EURUSD", "description": "Euro vs US Dollar"},
+            {"symbol": "USDJPY", "description": "US Dollar vs Japanese Yen"},
+        ]

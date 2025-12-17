@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.apps import AppConfig
+from django.core.exceptions import SynchronousOnlyOperation
 from django.db.utils import IntegrityError, OperationalError, ProgrammingError
 
 
@@ -10,6 +11,7 @@ class AiConfig(AppConfig):
 
     def ready(self) -> None:  # pragma: no cover - побочный сид
         # Ленивая и идемпотентная инициализация базовых моделей LLM.
+        # Пропускаем в async контексте (ASGI) - данные создадутся через миграцию.
         try:
             from .models import LLMModel, LLMProvider
 
@@ -64,7 +66,7 @@ class AiConfig(AppConfig):
                     obj.title = title
                     obj.is_image = is_image
                     obj.save(update_fields=["title", "is_image"])
-        except (OperationalError, ProgrammingError, IntegrityError):
-            # Таблицы ещё не созданы или есть конфликт целостности — пропускаем,
-            # сид сработает после миграций/ручной правки.
+        except (OperationalError, ProgrammingError, IntegrityError, SynchronousOnlyOperation):
+            # Таблицы ещё не созданы, конфликт целостности, или async контекст (ASGI).
+            # Сид сработает после миграций или через management command.
             return

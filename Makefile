@@ -11,6 +11,19 @@ run-server-prod:
 		--threads ${THREADS} \
 		--timeout 480
 
+run-asgi-local:
+	python -m uvicorn api.web.asgi:application --host 0.0.0.0 --port 8000 --reload
+
+run-asgi-prod:
+	python -m uvicorn api.web.asgi:application \
+		--host 0.0.0.0 \
+		--port 80 \
+		--workers ${WORKERS} \
+		--timeout-keep-alive 120 \
+		--timeout-graceful-shutdown 30 \
+		--limit-concurrency 1000 \
+		--loop uvloop
+
 run-bot-local:
 	python -m bot
 
@@ -22,6 +35,12 @@ run-celery-local:
 
 run-celery-prod:
 	celery -A tasks.app worker -Q default,ai -n worker@%h --loglevel=INFO
+
+run-celery-trading-local:
+	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES celery -A tasks.app worker -Q trading -n trading@%h --loglevel=DEBUG
+
+run-celery-trading-prod:
+	celery -A tasks.app worker -Q trading -n trading@%h --loglevel=INFO
 
 run-celery-beat:
 	celery -A tasks.app beat -l INFO
@@ -59,38 +78,16 @@ lint:
 ruff:
 	python -m ruff check .
 
-test:
-	python -m pytest
-
 mypy:
 	python -m mypy .
 
+# TESTS (запуск через Docker)
+test:
+	docker compose exec api sh -c 'DATABASE_URL=postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@db:5432/$$POSTGRES_DB python -m pytest -v --tb=short --no-cov'
 
-# TESTS
-test-sqlite:
-	USE_TEST_DB=1 TEST_DATABASE_URL=sqlite://:memory: python -m pytest -q
-
-test-sqlite-cov:
-	USE_TEST_DB=1 TEST_DATABASE_URL=sqlite://:memory: python -m pytest
-
-test-pg:
-	USE_TEST_DB=1 \
-	TEST_DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB} \
-	python -m pytest -q
-
-test-pg-cov:
-	USE_TEST_DB=1 \
-	TEST_DATABASE_URL=postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB} \
-	python -m pytest
-
-test-pg-docker:
-	docker compose --env-file .env run --rm \
-	  -e ENVIRONMENT=local \
-	  -e USE_FIXED_CURRENCY_PROVIDER=1 \
-	  -e POSTGRES_USER \
-	  -e POSTGRES_PASSWORD \
-	  -e POSTGRES_DB \
-	  api make test-pg
+smoke:
+	@chmod +x scripts/smoke_test.sh
+	@scripts/smoke_test.sh
 
 
 # Docker orchestration
