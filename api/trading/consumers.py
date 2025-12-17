@@ -51,7 +51,9 @@ class TradingConsumer(AsyncWebsocketConsumer):
                 await self.send(json.dumps({"type": "pong"}))
 
         except json.JSONDecodeError:
-            await self.send(json.dumps({"type": "error", "message": "Invalid JSON"}))
+            await self.send(
+                json.dumps({"type": "error", "message": "Invalid JSON"})
+            )
 
     async def send_snapshot(self) -> None:
         """Send initial snapshot of candles and levels on connect."""

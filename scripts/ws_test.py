@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""
-WebSocket тест для Trading API.
+"""WebSocket тест для Trading API.
 Используется в make smoke.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -49,7 +49,7 @@ async def test_websocket(url: str, timeout: int = 5) -> dict:
             result["status"] = "ok"
             result["message"] = "All checks passed"
 
-    except asyncio.TimeoutError:
+    except TimeoutError:
         result["message"] = "Connection timeout"
     except ConnectionRefusedError:
         result["message"] = "Connection refused"
@@ -76,10 +76,9 @@ def main() -> int:
 
     if result["status"] == "ok":
         return 0
-    elif result["status"] == "skip":
+    if result["status"] == "skip":
         return 0  # Skip не считается ошибкой
-    else:
-        return 1
+    return 1
 
 
 if __name__ == "__main__":

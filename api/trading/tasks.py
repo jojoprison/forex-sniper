@@ -27,7 +27,9 @@ def sync_historical_data(symbol: str | None = None) -> dict:
     for sym in symbols:
         try:
             client = CTraderClient()
-            count = asyncio.run(client.fetch_historical_candles(sym, limit=50000))
+            count = asyncio.run(
+                client.fetch_historical_candles(sym, limit=50000)
+            )
             results[sym] = {"status": "success", "count": count}
             logger.info("historical_sync_completed", symbol=sym, count=count)
         except Exception as e:
@@ -57,7 +59,9 @@ def recalculate_levels(symbol: str | None = None) -> dict:
             logger.info("levels_recalculated", symbol=sym, result=result)
         except Exception as e:
             results[sym] = {"status": "error", "error": str(e)}
-            logger.exception("levels_recalculation_failed", symbol=sym, error=str(e))
+            logger.exception(
+                "levels_recalculation_failed", symbol=sym, error=str(e)
+            )
 
     return results
 
@@ -75,7 +79,9 @@ def cleanup_old_events(days: int = 7) -> dict:
     cutoff = timezone.now() - timedelta(days=days)
     deleted_count, _ = EventLog.objects.filter(created_at__lt=cutoff).delete()
 
-    logger.info("events_cleanup_completed", deleted_count=deleted_count, days=days)
+    logger.info(
+        "events_cleanup_completed", deleted_count=deleted_count, days=days
+    )
 
     return {"deleted": deleted_count, "cutoff": str(cutoff)}
 

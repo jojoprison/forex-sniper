@@ -163,7 +163,12 @@ class HealthViewSet(GenericViewSet):
     @extend_schema(
         summary="Health check",
         description="Проверка работоспособности API.",
-        responses={200: {"type": "object", "properties": {"status": {"type": "string"}}}},
+        responses={
+            200: {
+                "type": "object",
+                "properties": {"status": {"type": "string"}},
+            }
+        },
     )
     @action(detail=False, methods=["get"])
     def check(self, request: Request) -> Response:
@@ -192,7 +197,9 @@ class HealthViewSet(GenericViewSet):
         candles_created = 0
         for i in range(count):
             ts = now - timedelta(minutes=i)
-            base_price = Decimal("1.08500") if symbol == "EURUSD" else Decimal("149.500")
+            base_price = (
+                Decimal("1.08500") if symbol == "EURUSD" else Decimal("149.500")
+            )
             _candle, created = Candle.objects.get_or_create(
                 symbol=symbol,
                 timestamp=ts,
@@ -209,8 +216,13 @@ class HealthViewSet(GenericViewSet):
 
         # Создаём уровни
         levels_created = 0
-        for level_type, price_offset in [("resistance", Decimal("0.01")), ("support", Decimal("-0.01"))]:
-            base = Decimal("1.09000") if symbol == "EURUSD" else Decimal("150.000")
+        for level_type, price_offset in [
+            ("resistance", Decimal("0.01")),
+            ("support", Decimal("-0.01")),
+        ]:
+            base = (
+                Decimal("1.09000") if symbol == "EURUSD" else Decimal("150.000")
+            )
             _level, created = SupportResistanceLevel.objects.get_or_create(
                 symbol=symbol,
                 level_type=level_type,
@@ -261,7 +273,9 @@ class HealthViewSet(GenericViewSet):
         symbol = request.query_params.get("symbol")
         if symbol:
             candles_deleted, _ = Candle.objects.filter(symbol=symbol).delete()
-            levels_deleted, _ = SupportResistanceLevel.objects.filter(symbol=symbol).delete()
+            levels_deleted, _ = SupportResistanceLevel.objects.filter(
+                symbol=symbol
+            ).delete()
         else:
             candles_deleted, _ = Candle.objects.all().delete()
             levels_deleted, _ = SupportResistanceLevel.objects.all().delete()

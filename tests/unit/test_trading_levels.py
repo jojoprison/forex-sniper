@@ -4,8 +4,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-import pytest
-
 from api.trading.services.levels import (
     BREAKOUT_CONTINUATION_MINUTES,
     LOOKBACK_PERIODS,
@@ -29,7 +27,7 @@ class TestLevelAlgorithm:
         candle.timestamp = timestamp
         return candle
 
-    def test_find_resistance_level(self):
+    def test_find_resistance_level(self) -> None:
         """Найти уровень сопротивления."""
         base_time = datetime.now()
         candles = []
@@ -53,7 +51,7 @@ class TestLevelAlgorithm:
         assert len(levels) == 1
         assert levels[0][1] == Decimal("1.10000")
 
-    def test_find_support_level(self):
+    def test_find_support_level(self) -> None:
         """Найти уровень поддержки."""
         base_time = datetime.now()
         candles = []
@@ -77,7 +75,7 @@ class TestLevelAlgorithm:
         assert len(levels) == 1
         assert levels[0][1] == Decimal("1.05000")
 
-    def test_no_resistance_if_not_highest(self):
+    def test_no_resistance_if_not_highest(self) -> None:
         """Нет уровня если не максимум."""
         base_time = datetime.now()
         candles = []
@@ -95,7 +93,7 @@ class TestLevelAlgorithm:
 
         assert len(levels) == 0
 
-    def test_no_support_if_not_lowest(self):
+    def test_no_support_if_not_lowest(self) -> None:
         """Нет уровня если не минимум."""
         base_time = datetime.now()
         candles = []
@@ -113,7 +111,7 @@ class TestLevelAlgorithm:
 
         assert len(levels) == 0
 
-    def test_multiple_resistance_levels(self):
+    def test_multiple_resistance_levels(self) -> None:
         """Несколько уровней сопротивления."""
         base_time = datetime.now()
         candles = []
@@ -140,10 +138,10 @@ class TestLevelAlgorithm:
 
         assert len(levels) == 2
 
-    def test_lookback_periods_constant(self):
+    def test_lookback_periods_constant(self) -> None:
         """Проверка константы lookback."""
         assert LOOKBACK_PERIODS == 60
 
-    def test_breakout_continuation_constant(self):
+    def test_breakout_continuation_constant(self) -> None:
         """Проверка константы продолжения после пробоя."""
         assert BREAKOUT_CONTINUATION_MINUTES == 30

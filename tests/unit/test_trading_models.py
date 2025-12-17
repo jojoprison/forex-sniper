@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -13,7 +13,7 @@ from api.trading.models import Candle, EventLog, SupportResistanceLevel
 class TestCandleModel:
     """Тесты для модели Candle."""
 
-    def test_create_candle(self):
+    def test_create_candle(self) -> None:
         """Создание свечи."""
         candle = Candle.objects.create(
             symbol="EURUSD",
@@ -28,7 +28,7 @@ class TestCandleModel:
         assert candle.symbol == "EURUSD"
         assert candle.volume == 1000
 
-    def test_candle_str(self):
+    def test_candle_str(self) -> None:
         """Строковое представление свечи."""
         ts = timezone.now()
         candle = Candle.objects.create(
@@ -42,7 +42,7 @@ class TestCandleModel:
         )
         assert "USDJPY" in str(candle)
 
-    def test_candle_unique_together(self):
+    def test_candle_unique_together(self) -> None:
         """Уникальность по symbol + timestamp."""
         ts = timezone.now()
         Candle.objects.create(
@@ -70,7 +70,7 @@ class TestCandleModel:
 class TestSupportResistanceLevelModel:
     """Тесты для модели SupportResistanceLevel."""
 
-    def test_create_resistance_level(self):
+    def test_create_resistance_level(self) -> None:
         """Создание уровня сопротивления."""
         level = SupportResistanceLevel.objects.create(
             symbol="EURUSD",
@@ -82,7 +82,7 @@ class TestSupportResistanceLevelModel:
         assert level.level_type == "resistance"
         assert level.is_active is True
 
-    def test_create_support_level(self):
+    def test_create_support_level(self) -> None:
         """Создание уровня поддержки."""
         level = SupportResistanceLevel.objects.create(
             symbol="EURUSD",
@@ -92,7 +92,7 @@ class TestSupportResistanceLevelModel:
         )
         assert level.level_type == "support"
 
-    def test_level_broken(self):
+    def test_level_broken(self) -> None:
         """Пробитый уровень."""
         level = SupportResistanceLevel.objects.create(
             symbol="EURUSD",
@@ -103,7 +103,7 @@ class TestSupportResistanceLevelModel:
         )
         assert level.broken_at is not None
 
-    def test_level_str(self):
+    def test_level_str(self) -> None:
         """Строковое представление уровня."""
         level = SupportResistanceLevel.objects.create(
             symbol="EURUSD",
@@ -120,7 +120,7 @@ class TestSupportResistanceLevelModel:
 class TestEventLogModel:
     """Тесты для модели EventLog."""
 
-    def test_create_event_log(self):
+    def test_create_event_log(self) -> None:
         """Создание лога события."""
         event = EventLog.objects.create(
             event_id="test-event-123",
@@ -131,7 +131,7 @@ class TestEventLogModel:
         assert event.id is not None
         assert event.event_type == "CandleReceived"
 
-    def test_event_with_correlation_id(self):
+    def test_event_with_correlation_id(self) -> None:
         """Событие с correlation_id."""
         event = EventLog.objects.create(
             event_id="test-event-456",
@@ -142,7 +142,7 @@ class TestEventLogModel:
         )
         assert event.correlation_id == "corr-123"
 
-    def test_event_str(self):
+    def test_event_str(self) -> None:
         """Строковое представление события."""
         event = EventLog.objects.create(
             event_id="abcd1234-5678-9012",

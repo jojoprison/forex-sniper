@@ -66,7 +66,12 @@ class AiConfig(AppConfig):
                     obj.title = title
                     obj.is_image = is_image
                     obj.save(update_fields=["title", "is_image"])
-        except (OperationalError, ProgrammingError, IntegrityError, SynchronousOnlyOperation):
+        except (
+            OperationalError,
+            ProgrammingError,
+            IntegrityError,
+            SynchronousOnlyOperation,
+        ):
             # Таблицы ещё не созданы, конфликт целостности, или async контекст (ASGI).
             # Сид сработает после миграций или через management command.
             return

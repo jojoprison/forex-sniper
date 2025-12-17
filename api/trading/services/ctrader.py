@@ -86,8 +86,7 @@ class CTraderClient:
         )
 
         if not self.access_token:
-            count = await self._generate_mock_historical_data(symbol, limit)
-            return count
+            return await self._generate_mock_historical_data(symbol, limit)
 
         return 0
 
@@ -119,13 +118,20 @@ class CTraderClient:
         for i in range(limit):
             timestamp = now - timedelta(minutes=limit - i)
 
-            volatility = Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            volatility = (
+                Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            )
             change = Decimal(str(random.uniform(-1, 1))) * volatility
 
             open_price = base_price + change
-            high = open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            high = (
+                open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            )
             low = open_price - Decimal(str(random.uniform(0, 0.5))) * volatility
-            close = open_price + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            close = (
+                open_price
+                + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            )
             volume = random.randint(100, 5000)
 
             await CandleService.save_candle(
@@ -185,13 +191,20 @@ class CTraderClient:
         correlation_id = str(uuid4())
 
         while True:
-            volatility = Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            volatility = (
+                Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+            )
             change = Decimal(str(random.uniform(-1, 1))) * volatility
 
             open_price = base_price + change
-            high = open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            high = (
+                open_price + Decimal(str(random.uniform(0, 0.5))) * volatility
+            )
             low = open_price - Decimal(str(random.uniform(0, 0.5))) * volatility
-            close = open_price + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            close = (
+                open_price
+                + Decimal(str(random.uniform(-0.3, 0.3))) * volatility
+            )
             volume = random.randint(100, 5000)
 
             event = CandleReceived(

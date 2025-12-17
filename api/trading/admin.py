@@ -32,16 +32,25 @@ class CandleAdmin(admin.ModelAdmin):
     list_per_page = 50
 
     fieldsets = (
-        ("Основное", {
-            "fields": ("symbol", "timestamp"),
-        }),
-        ("Цены (OHLC)", {
-            "fields": (("open", "close"), ("high", "low")),
-            "description": "Цены открытия, максимум, минимум, закрытия",
-        }),
-        ("Объём", {
-            "fields": ("volume",),
-        }),
+        (
+            "Основное",
+            {
+                "fields": ("symbol", "timestamp"),
+            },
+        ),
+        (
+            "Цены (OHLC)",
+            {
+                "fields": (("open", "close"), ("high", "low")),
+                "description": "Цены открытия, максимум, минимум, закрытия",
+            },
+        ),
+        (
+            "Объём",
+            {
+                "fields": ("volume",),
+            },
+        ),
     )
 
     @admin.display(description="Изменение")
@@ -49,7 +58,9 @@ class CandleAdmin(admin.ModelAdmin):
         """Показать изменение цены с цветом."""
         change = obj.close - obj.open
         if change > 0:
-            return format_html('<span style="color: green;">▲ +{}</span>', change)
+            return format_html(
+                '<span style="color: green;">▲ +{}</span>', change
+            )
         if change < 0:
             return format_html('<span style="color: red;">▼ {}</span>', change)
         return format_html('<span style="color: gray;">—</span>')
@@ -74,25 +85,38 @@ class SupportResistanceLevelAdmin(admin.ModelAdmin):
     list_per_page = 50
 
     fieldsets = (
-        ("Основное", {
-            "fields": ("symbol", "level_type", "price"),
-        }),
-        ("Статус", {
-            "fields": ("is_active", "formed_at", "broken_at"),
-            "description": "Активен ли уровень. После пробоя уровень активен ещё 30 минут.",
-        }),
-        ("Связи", {
-            "fields": ("source_candle",),
-            "classes": ("collapse",),
-        }),
+        (
+            "Основное",
+            {
+                "fields": ("symbol", "level_type", "price"),
+            },
+        ),
+        (
+            "Статус",
+            {
+                "fields": ("is_active", "formed_at", "broken_at"),
+                "description": "Активен ли уровень. После пробоя уровень активен ещё 30 минут.",
+            },
+        ),
+        (
+            "Связи",
+            {
+                "fields": ("source_candle",),
+                "classes": ("collapse",),
+            },
+        ),
     )
 
     @admin.display(description="Тип")
     def level_type_display(self, obj):
         """Показать тип уровня с цветом."""
         if obj.level_type == "resistance":
-            return format_html('<span style="color: red; font-weight: bold;">▲ Сопротивление</span>')
-        return format_html('<span style="color: green; font-weight: bold;">▼ Поддержка</span>')
+            return format_html(
+                '<span style="color: red; font-weight: bold;">▲ Сопротивление</span>'
+            )
+        return format_html(
+            '<span style="color: green; font-weight: bold;">▼ Поддержка</span>'
+        )
 
     @admin.display(description="Статус", boolean=True)
     def status_display(self, obj):
@@ -127,23 +151,32 @@ class EventLogAdmin(admin.ModelAdmin):
     )
 
     fieldsets = (
-        ("Идентификация", {
-            "fields": ("event_id", "correlation_id"),
-        }),
-        ("Событие", {
-            "fields": ("event_type", "source", "created_at"),
-        }),
-        ("Данные", {
-            "fields": ("payload_formatted",),
-            "description": "JSON с полезной нагрузкой события",
-        }),
+        (
+            "Идентификация",
+            {
+                "fields": ("event_id", "correlation_id"),
+            },
+        ),
+        (
+            "Событие",
+            {
+                "fields": ("event_type", "source", "created_at"),
+            },
+        ),
+        (
+            "Данные",
+            {
+                "fields": ("payload_formatted",),
+                "description": "JSON с полезной нагрузкой события",
+            },
+        ),
     )
 
-    def has_add_permission(self, request):
+    def has_add_permission(self, request) -> bool:
         """Запретить создание событий вручную."""
         return False
 
-    def has_change_permission(self, request, obj=None):
+    def has_change_permission(self, request, obj=None) -> bool:
         """Запретить редактирование событий."""
         return False
 
@@ -169,11 +202,16 @@ class EventLogAdmin(admin.ModelAdmin):
             "level_deactivated": "gray",
         }
         color = colors.get(obj.event_type, "black")
-        return format_html('<span style="color: {};">{}</span>', color, obj.event_type)
+        return format_html(
+            '<span style="color: {};">{}</span>', color, obj.event_type
+        )
 
     @admin.display(description="Данные (JSON)")
     def payload_formatted(self, obj):
         """Форматированный JSON."""
         import json
+
         formatted = json.dumps(obj.payload, indent=2, ensure_ascii=False)
-        return format_html('<pre style="margin: 0; white-space: pre-wrap;">{}</pre>', formatted)
+        return format_html(
+            '<pre style="margin: 0; white-space: pre-wrap;">{}</pre>', formatted
+        )

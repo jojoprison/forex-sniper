@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from asgiref.sync import sync_to_async
@@ -9,6 +8,8 @@ from asgiref.sync import sync_to_async
 from api.config.logging import get_logger
 
 if TYPE_CHECKING:
+    from decimal import Decimal
+
     from api.trading.models import Candle
 
 logger = get_logger(__name__)
@@ -57,7 +58,9 @@ class LevelService:
                 "level_type": lv["level_type"],
                 "price": str(lv["price"]),
                 "formed_at": lv["formed_at"].isoformat(),
-                "broken_at": lv["broken_at"].isoformat() if lv["broken_at"] else None,
+                "broken_at": lv["broken_at"].isoformat()
+                if lv["broken_at"]
+                else None,
                 "is_active": lv["is_active"],
             }
             for lv in levels
@@ -151,7 +154,11 @@ class LevelService:
         for level in active_levels:
             is_broken = False
 
-            if (level.level_type == "resistance" and current_price > level.price) or (level.level_type == "support" and current_price < level.price):
+            if (
+                level.level_type == "resistance" and current_price > level.price
+            ) or (
+                level.level_type == "support" and current_price < level.price
+            ):
                 is_broken = True
 
             if is_broken and level.broken_at is None:
@@ -202,7 +209,9 @@ class LevelService:
 
         candles = await sync_to_async(
             lambda: list(
-                Candle.objects.filter(symbol=symbol.upper()).order_by("timestamp"),
+                Candle.objects.filter(symbol=symbol.upper()).order_by(
+                    "timestamp"
+                ),
             ),
         )()
 

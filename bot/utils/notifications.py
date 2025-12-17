@@ -44,7 +44,9 @@ async def notify_admins(
     """
     admin_ids = get_admin_ids()
     if not admin_ids:
-        logger.warning("notify_admins: TELEGRAM_ADMIN_IDS не задан, уведомление не отправлено")
+        logger.warning(
+            "notify_admins: TELEGRAM_ADMIN_IDS не задан, уведомление не отправлено"
+        )
         return
 
     standalone = bot is None
@@ -57,7 +59,9 @@ async def notify_admins(
             try:
                 await bot.send_message(chat_id=admin_id, text=message)
             except Exception:
-                logger.exception("Failed to send notification to admin %s", admin_id)
+                logger.exception(
+                    "Failed to send notification to admin %s", admin_id
+                )
     finally:
         if standalone:
             await bot.session.close()
@@ -106,4 +110,6 @@ async def notify_admins_about_error(
                 parse_mode="HTML",
             )
         except Exception:
-            logger.exception("Failed to send error notification to admin %s", admin_id)
+            logger.exception(
+                "Failed to send error notification to admin %s", admin_id
+            )
