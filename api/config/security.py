@@ -15,7 +15,8 @@ if _default_secret_key == SECRET_KEY:
 DEBUG = getenv("DJANGO_DEBUG", "false").lower() == "true"
 
 ALLOWED_HOSTS = [
-    host.strip() for host in getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
+    host.strip()
+    for host in getenv("ALLOWED_HOSTS", "127.0.0.1,localhost").split(",")
 ]
 
 AUTHENTICATION_BACKENDS = [
@@ -24,11 +25,16 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    host.strip() for host in getenv("CSRF_TRUSTED_ORIGINS", "http://localhost").split(",")
+    host.strip()
+    for host in getenv("CSRF_TRUSTED_ORIGINS", "http://localhost").split(",")
 ]
 
-CORS_ALLOW_ALL_ORIGINS = getenv("CORS_ALLOW_ALL_ORIGINS", "False").lower() == "true"
-CORS_ALLOW_CREDENTIALS = getenv("CORS_ALLOW_CREDENTIALS", "False").lower() == "true"
+CORS_ALLOW_ALL_ORIGINS = (
+    getenv("CORS_ALLOW_ALL_ORIGINS", "False").lower() == "true"
+)
+CORS_ALLOW_CREDENTIALS = (
+    getenv("CORS_ALLOW_CREDENTIALS", "False").lower() == "true"
+)
 CORS_ALLOWED_ORIGINS = getenv("CORS_ALLOWED_ORIGINS", "http://localhost").split(
     ",",
 )

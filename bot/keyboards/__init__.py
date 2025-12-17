@@ -9,23 +9,23 @@ Structure:
 """
 
 # Re-export for backward compatibility and convenience
-from .common import (  # noqa: F401
+from .common import (
     ActionCallback,
     back_to_menu_kb,
     get_main_keyboard,
     send_message_with_keyboard,
 )
-from .start import inline_start_menu_kb  # noqa: F401
+from .start import inline_start_menu_kb
 
 __all__ = [
     # Common
     "ActionCallback",
     "back_to_menu_kb",
     "get_main_keyboard",
-    "send_message_with_keyboard",
     # Start
     "inline_start_menu_kb",
     # Lead
     "lead_after_calc_kb",
     "lead_back_to_menu_kb",
+    "send_message_with_keyboard",
 ]

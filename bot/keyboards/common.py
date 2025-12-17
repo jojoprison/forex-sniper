@@ -44,14 +44,14 @@ def get_main_keyboard() -> InlineKeyboardMarkup:
             InlineKeyboardButton(
                 text="Catalog",
                 web_app=WebAppInfo(url=webapp_url),
-            )
+            ),
         )
     else:
         builder.row(
             InlineKeyboardButton(
                 text="Menu",
                 callback_data=ActionCallback(action="start").pack(),
-            )
+            ),
         )
     return builder.as_markup()
 
@@ -84,7 +84,11 @@ async def send_message_with_keyboard(
     if isinstance(message_or_callback, Message):
         return await message_or_callback.answer(text, **kwargs)
 
-    if isinstance(message_or_callback, CallbackQuery) and message_or_callback.message:
+    if (
+        isinstance(message_or_callback, CallbackQuery)
+        and message_or_callback.message
+    ):
         return await message_or_callback.message.edit_text(text, **kwargs)
 
-    raise ValueError("Unsupported object type for sending message")
+    msg = "Unsupported object type for sending message"
+    raise ValueError(msg)

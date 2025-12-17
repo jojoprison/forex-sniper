@@ -1,29 +1,27 @@
 from __future__ import annotations
 
 import os
-from typing import Dict
 
 from api.config.ai import AI_LLM_DEFAULT_MODELS, AI_LLM_ENV_KEYS
+
 from .config import LLMConfig
 from .models import LLMProviderConfig
 from .service import LLMService
 
 
-def _get_default_models() -> Dict[str, str]:
+def _get_default_models() -> dict[str, str]:
     """Возвращает карту провайдер -> модель по умолчанию.
 
     Все ключи нормализуем к нижнему регистру.
     """
-
     return {str(k).lower(): str(v) for k, v in AI_LLM_DEFAULT_MODELS.items()}
 
 
-def _get_env_keys() -> Dict[str, str]:
+def _get_env_keys() -> dict[str, str]:
     """Возвращает карту провайдер -> имя env‑переменной с API‑ключом.
 
     Все ключи нормализуем к нижнему регистру.
     """
-
     return {str(k).lower(): str(v) for k, v in AI_LLM_ENV_KEYS.items()}
 
 
@@ -46,7 +44,8 @@ def _build_service_from_config(cfg: dict) -> LLMService:
                 break
 
     if not api_key or not provider:
-        raise ValueError("No API key configured for any supported LLM provider")
+        msg = "No API key configured for any supported LLM provider"
+        raise ValueError(msg)
 
     default_models = _get_default_models()
     model = cfg.get("model") or default_models.get(provider, "")

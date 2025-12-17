@@ -11,7 +11,9 @@ from api.config.base import BASE_DIR
 logger = logging.getLogger(__name__)
 
 USE_S3_FOR_MEDIA = getenv("USE_S3_FOR_MEDIA", default="false").lower() == "true"
-USE_S3_FOR_STATIC = getenv("USE_S3_FOR_STATIC", default="false").lower() == "true"
+USE_S3_FOR_STATIC = (
+    getenv("USE_S3_FOR_STATIC", default="false").lower() == "true"
+)
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATIC_URL = "static/"
@@ -76,7 +78,7 @@ class CustomDomainS3Storage(S3Storage):
         http_method: Any = None,
     ) -> str:
         """Replace internal domain with custom domain for signed URLs."""
-        url = cast(str, super().url(name, parameters, expire, http_method))
+        url = cast("str", super().url(name, parameters, expire, http_method))
 
         return url.replace(
             f"https://{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com",

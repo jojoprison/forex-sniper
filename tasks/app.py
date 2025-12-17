@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-import django
 import os
+
+import django
 from celery import Celery
 
 from api.config import celery as config

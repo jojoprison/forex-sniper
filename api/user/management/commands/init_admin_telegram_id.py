@@ -6,11 +6,9 @@ from django.db import transaction
 
 
 class Command(BaseCommand):
-    help = (
-        "Assign telegram_id = -1 to the initial admin (first superuser without telegram_id)."
-    )
+    help = "Assign telegram_id = -1 to the initial admin (first superuser without telegram_id)."
 
-    def handle(self, *args, **options):  # noqa: D401
+    def handle(self, *args, **options) -> None:
         User = get_user_model()
 
         with transaction.atomic():
@@ -18,8 +16,8 @@ class Command(BaseCommand):
             if minus_one_holder:
                 self.stdout.write(
                     self.style.WARNING(
-                        f"telegram_id = -1 is already used by user id={minus_one_holder.id}. Nothing to do."
-                    )
+                        f"telegram_id = -1 is already used by user id={minus_one_holder.id}. Nothing to do.",
+                    ),
                 )
                 return
 
@@ -32,8 +30,8 @@ class Command(BaseCommand):
             if not admin:
                 self.stdout.write(
                     self.style.WARNING(
-                        "No superuser without telegram_id found. Nothing to do."
-                    )
+                        "No superuser without telegram_id found. Nothing to do.",
+                    ),
                 )
                 return
 
@@ -41,6 +39,6 @@ class Command(BaseCommand):
             admin.save(update_fields=["telegram_id"])  # type: ignore[arg-type]
             self.stdout.write(
                 self.style.SUCCESS(
-                    f"Assigned telegram_id = -1 to superuser id={admin.id} username={admin.username}"
-                )
+                    f"Assigned telegram_id = -1 to superuser id={admin.id} username={admin.username}",
+                ),
             )

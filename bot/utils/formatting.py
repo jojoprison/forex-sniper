@@ -3,13 +3,10 @@ from __future__ import annotations
 """Утилиты форматирования текста и чисел для Telegram-сообщений."""
 
 import re
-from datetime import datetime
-from typing import Any, Mapping, Optional
 
 
 def build_number_error(raw: str, *, what: str) -> str:
     """Сообщение об ошибке валидации числового ввода."""
-
     s = (raw or "").strip()
     if not s:
         return "Ошибка: значение пустое."

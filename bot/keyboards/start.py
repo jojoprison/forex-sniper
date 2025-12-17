@@ -1,8 +1,11 @@
 from __future__ import annotations
 
-from aiogram.types import InlineKeyboardMarkup
+from typing import TYPE_CHECKING
+
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+if TYPE_CHECKING:
+    from aiogram.types import InlineKeyboardMarkup
 
 # =============================================================================
 # Start Menu Buttons

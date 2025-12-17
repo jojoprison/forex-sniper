@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeVar, cast
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 from django.urls import URLResolver, path
 from rest_framework.routers import SimpleRouter
 from rest_framework.viewsets import GenericViewSet, ViewSet
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 T = TypeVar("T", bound=Any)
 
@@ -41,13 +44,17 @@ class CustomViewRouter:
             else:
                 kwargs.setdefault("name", name or basename)
                 self._paths.append(
-                    path(route, view.as_view(**(as_view_kwargs or {})), **kwargs),
+                    path(
+                        route,
+                        view.as_view(**(as_view_kwargs or {})),
+                        **kwargs,
+                    ),
                 )
 
-            return cast(T, view)
+            return cast("T", view)
 
         return decorator
 
     @property
     def urls(self) -> list[Any]:
-        return cast(list[Any], self._paths + self._drf_router.urls)
+        return cast("list[Any]", self._paths + self._drf_router.urls)

@@ -8,10 +8,10 @@ How to extend:
 - Use `crontab(...)` for calendar-based schedules, or `schedule(seconds)` for intervals.
 - Optionally set `options={"queue": "<queue-name>"}` to route to a non-default queue.
 """
+
 from __future__ import annotations
 
-from celery.schedules import crontab, schedule
-from datetime import timedelta
+from celery.schedules import crontab
 
 beat_schedule: dict[str, dict] = {
     # Every 10 minutes: sync LLM config cache

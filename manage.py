@@ -1,18 +1,18 @@
 #!/usr/bin/env python
 """Django's command-line utility for administrative tasks."""
+
 from __future__ import annotations
 
 import os
 import sys
-from typing import TypeAlias
 
 from api.config.base import BASE_DIR
 
 _APPS_DIR = BASE_DIR / "api"
 _TEMPLATE_DIR = BASE_DIR / "api" / "config" / "__app_template__"
 
-_AppName: TypeAlias = str
-_AppDirectory: TypeAlias = str
+type _AppName = str
+type _AppDirectory = str
 
 
 def main() -> None:
@@ -65,7 +65,8 @@ def _get_app_parameters() -> tuple[_AppName, _AppDirectory]:
     startapp_index = sys.argv.index("startapp")
     for index in range(startapp_index + 1, len(sys.argv)):
         if sys.argv[index - 1].startswith("-") or sys.argv[index].startswith(
-                "-"):
+            "-",
+        ):
             continue
 
         if not app_name:

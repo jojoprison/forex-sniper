@@ -20,7 +20,6 @@ def validate_data_hash(
     См. официальную документацию Telegram по аутентификации через виджет:
     https://core.telegram.org/widgets/login
     """
-
     if not bot_token:
         return False
 
@@ -37,7 +36,9 @@ def validate_data_hash(
         return False
 
     auth_data = {k: v for k, v in data.items() if k != "hash"}
-    data_check_string = "\n".join(f"{k}={auth_data[k]}" for k in sorted(auth_data))
+    data_check_string = "\n".join(
+        f"{k}={auth_data[k]}" for k in sorted(auth_data)
+    )
 
     secret_key = hashlib.sha256(bot_token.encode()).digest()
     computed_hash = hmac.new(

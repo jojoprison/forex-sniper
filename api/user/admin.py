@@ -66,7 +66,7 @@ class UserAdmin(admin.ModelAdmin):
                     "email",
                     "phone",
                     "avatar",
-                )
+                ),
             },
         ),
         (
@@ -80,7 +80,7 @@ class UserAdmin(admin.ModelAdmin):
                     "user_permissions",
                     "is_premium",
                     "is_registered",
-                )
+                ),
             },
         ),
         (
@@ -90,7 +90,7 @@ class UserAdmin(admin.ModelAdmin):
                     "last_login",
                     "date_joined",
                     "created_at",
-                )
+                ),
             },
         ),
     )

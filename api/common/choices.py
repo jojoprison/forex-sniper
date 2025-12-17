@@ -38,8 +38,14 @@ class Currency(models.TextChoices):
 # они должны совпасть с фикстурами и БД.
 class Audience(models.TextChoices):
     PASSENGER_CAR_PHYS = "PASSENGER_CAR_PHYS", "Passenger Car (Physical Person)"
-    PASSENGER_CAR_JUR_BENZ = "PASSENGER_CAR_JUR_BENZ", "Passenger Car (Legal, Petrol)"
-    PASSENGER_CAR_JUR_DIESEL = "PASSENGER_CAR_JUR_DIESEL", "Passenger Car (Legal, Diesel)"
+    PASSENGER_CAR_JUR_BENZ = (
+        "PASSENGER_CAR_JUR_BENZ",
+        "Passenger Car (Legal, Petrol)",
+    )
+    PASSENGER_CAR_JUR_DIESEL = (
+        "PASSENGER_CAR_JUR_DIESEL",
+        "Passenger Car (Legal, Diesel)",
+    )
     # Non-car audiences (V4)
     QUAD_PHYS = "QUAD_PHYS", "Quad (Physical Person)"
     QUAD_JUR = "QUAD_JUR", "Quad (Legal)"

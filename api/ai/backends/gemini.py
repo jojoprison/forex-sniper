@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from typing import List, Optional
-
 
 class GeminiBackend:
-    def __init__(self, api_key: str, model: Optional[str] = None, **kwargs) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        model: str | None = None,
+        **kwargs,
+    ) -> None:
         import google.generativeai as genai  # lazy import
 
         genai.configure(api_key=api_key)
@@ -19,5 +22,6 @@ class GeminiBackend:
         resp = await self.model.generate_content_async(prompt, **params)
         return getattr(resp, "text", "") or ""
 
-    async def embed(self, text: str) -> List[float]:  # pragma: no cover
-        raise NotImplementedError("Gemini embeddings are not supported yet")
+    async def embed(self, text: str) -> list[float]:  # pragma: no cover
+        msg = "Gemini embeddings are not supported yet"
+        raise NotImplementedError(msg)

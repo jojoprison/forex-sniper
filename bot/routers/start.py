@@ -3,9 +3,8 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from aiogram import Router, F
+from aiogram import F, Router
 from aiogram.filters import Command
-from aiogram.fsm.context import FSMContext
 
 from bot.keyboards import ActionCallback, send_message_with_keyboard
 from bot.keyboards.start import inline_start_menu_kb
@@ -13,7 +12,8 @@ from bot.utils.fsm import reset_wizard
 from bot.utils.user import ensure_user
 
 if TYPE_CHECKING:
-    from aiogram.types import Message, CallbackQuery
+    from aiogram.fsm.context import FSMContext
+    from aiogram.types import Message
 
 router = Router()
 logger = logging.getLogger(__name__)
@@ -41,8 +41,10 @@ async def handle_start_command(message: Message, state: FSMContext) -> None:
     # Ищем или создаём юзера по telegram_id (username не уникален)
     await ensure_user(tg)
 
-    await message.answer("Выберите действие ниже:", reply_markup=inline_start_menu_kb())
-
+    await message.answer(
+        "Выберите действие ниже:",
+        reply_markup=inline_start_menu_kb(),
+    )
 
 
 @router.message(Command(commands=["id"]))
@@ -57,7 +59,10 @@ async def handle_id_command(message: Message) -> None:
 
 
 @router.callback_query(ActionCallback.filter(F.action == "start"))
-async def process_start_callback(callback, callback_data: ActionCallback) -> None:
+async def process_start_callback(
+    callback,
+    callback_data: ActionCallback,
+) -> None:
     """Обработка fallback кнопки Menu."""
     await callback.answer()
     if callback.message:

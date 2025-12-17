@@ -3,9 +3,12 @@ from __future__ import annotations
 import csv
 import json
 from datetime import date, datetime
-from typing import Iterable
+from typing import TYPE_CHECKING
 
 from django.http import HttpResponse
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
 
 
 def _serialize_value(value: object) -> str:
@@ -14,7 +17,7 @@ def _serialize_value(value: object) -> str:
     return "" if value is None else str(value)
 
 
-def export_as_csv(modeladmin, request, queryset):  # noqa: D401
+def export_as_csv(modeladmin, request, queryset):
     """Admin action: export selected queryset as CSV of model concrete fields."""
     opts = modeladmin.model._meta
     field_names: list[str] = [f.name for f in opts.concrete_fields]
@@ -33,7 +36,7 @@ def export_as_csv(modeladmin, request, queryset):  # noqa: D401
     return response
 
 
-def export_as_json(modeladmin, request, queryset):  # noqa: D401
+def export_as_json(modeladmin, request, queryset):
     """Admin action: export selected queryset as JSON (list of dicts)."""
     opts = modeladmin.model._meta
     filename = f"{opts.app_label}-{opts.model_name}.json"
@@ -41,7 +44,10 @@ def export_as_json(modeladmin, request, queryset):  # noqa: D401
     data: Iterable[dict] = queryset.values()
     body = json.dumps(list(data), ensure_ascii=False, default=_serialize_value)
 
-    response = HttpResponse(body, content_type="application/json; charset=utf-8")
+    response = HttpResponse(
+        body,
+        content_type="application/json; charset=utf-8",
+    )
     response["Content-Disposition"] = f"attachment; filename={filename}"
     return response
 

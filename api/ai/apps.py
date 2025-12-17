@@ -58,7 +58,9 @@ class AiConfig(AppConfig):
                         "is_image": is_image,
                     },
                 )
-                if not created and (obj.title != title or obj.is_image != is_image):
+                if not created and (
+                    obj.title != title or obj.is_image != is_image
+                ):
                     obj.title = title
                     obj.is_image = is_image
                     obj.save(update_fields=["title", "is_image"])

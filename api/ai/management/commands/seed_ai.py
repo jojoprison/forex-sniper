@@ -16,7 +16,6 @@ class Command(BaseCommand):
 
         Idempotent: safe to run multiple times.
         """
-
         target_code = "google/gemini-2.5-flash-image-preview"
         target_title = "Gemini 2.5 Flash Image Preview (OpenRouter)"
 
@@ -57,10 +56,12 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.SUCCESS(
                         f"Updated existing OpenRouter LLMProviderConfig id={cfg.id} to use {target_code} and marked active",
-                    )
+                    ),
                 )
             else:
-                self.stdout.write("OpenRouter LLMProviderConfig already configured; nothing to update.")
+                self.stdout.write(
+                    "OpenRouter LLMProviderConfig already configured; nothing to update.",
+                )
             return
 
         # Если конфигов несколько, не трогаем их автоматически, чтобы ничего не сломать.

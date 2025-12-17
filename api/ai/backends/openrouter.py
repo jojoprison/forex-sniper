@@ -1,19 +1,29 @@
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any
 
 from openai import AsyncOpenAI
 
 
 class OpenRouterBackend:
-    def __init__(self, api_key: str, model: str = "google/gemini-2.5-flash-image") -> None:
-        self.client = AsyncOpenAI(api_key=api_key, base_url="https://openrouter.ai/api/v1")
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "google/gemini-2.5-flash-image",
+    ) -> None:
+        self.client = AsyncOpenAI(
+            api_key=api_key,
+            base_url="https://openrouter.ai/api/v1",
+        )
         self.model = model
 
     async def complete(self, prompt: str, **kwargs) -> str:
         messages = [{"role": "user", "content": prompt}]
         if "system" in kwargs:
-            messages.insert(0, {"role": "system", "content": kwargs.pop("system")})
+            messages.insert(
+                0,
+                {"role": "system", "content": kwargs.pop("system")},
+            )
         params = {"model": self.model, "messages": messages}
         if "temperature" in kwargs:
             params["temperature"] = float(kwargs["temperature"])
@@ -22,15 +32,16 @@ class OpenRouterBackend:
         resp = await self.client.chat.completions.create(**params)
         return resp.choices[0].message.content or ""
 
-    async def embed(self, text: str) -> List[float]:  # pragma: no cover
-        raise NotImplementedError("OpenRouter embeddings are not supported")
+    async def embed(self, text: str) -> list[float]:  # pragma: no cover
+        msg = "OpenRouter embeddings are not supported"
+        raise NotImplementedError(msg)
 
     async def generate_image_from_image(
         self,
         prompt: str,
         image_data_url: str,
         **kwargs: Any,
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         messages = [
             {
                 "role": "user",
@@ -38,9 +49,9 @@ class OpenRouterBackend:
                     {"type": "text", "text": prompt},
                     {"type": "image_url", "image_url": {"url": image_data_url}},
                 ],
-            }
+            },
         ]
-        params: Dict[str, Any] = {
+        params: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
             # Для image-моделей OpenRouter используем совместимые модальности.

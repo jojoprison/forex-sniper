@@ -4,13 +4,11 @@ import logging
 
 from api.user.models import User
 
-
 logger = logging.getLogger(__name__)
 
 
 async def ensure_user(tg_user):
-    """
-    Возвращает или создаёт пользователя по Telegram user.
+    """Возвращает или создаёт пользователя по Telegram user.
 
     Безопасно возвращает None, если tg_user не передан.
     """

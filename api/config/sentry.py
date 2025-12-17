@@ -16,7 +16,9 @@ if USE_SENTRY:
     import sentry_sdk
 
     DSN = environ["SENTRY_DSN"]
-    TRACES_SAMPLE_RATE = float(getenv("SENTRY_TRACES_SAMPLE_RATE", default="1.0"))
+    TRACES_SAMPLE_RATE = float(
+        getenv("SENTRY_TRACES_SAMPLE_RATE", default="1.0"),
+    )
     PROFILE_SAMPLE_RATE = float(
         getenv("SENTRY_PROFILE_SAMPLE_RATE", default="1.0"),
     )

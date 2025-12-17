@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.utils.html import format_html
 
 from .models import AIRequest, AIResponse, LLMModel, LLMProviderConfig
@@ -42,8 +41,10 @@ class LLMProviderConfigAdmin(admin.ModelAdmin):
         matches = (
             cached.get("provider") == obj.provider
             and cached.get("model", "") == (obj.model.code if obj.model else "")
-            and float(cached.get("temperature", obj.temperature)) == float(obj.temperature)
-            and int(cached.get("max_tokens", obj.max_tokens)) == int(obj.max_tokens)
+            and float(cached.get("temperature", obj.temperature))
+            == float(obj.temperature)
+            and int(cached.get("max_tokens", obj.max_tokens))
+            == int(obj.max_tokens)
         )
         if matches:
             return format_html('<span style="color: green;">В кэше</span>')
@@ -62,7 +63,7 @@ class LLMProviderConfigAdmin(admin.ModelAdmin):
 
     warm_cache.short_description = "Прогреть кэш конфигурации LLM сейчас"
 
-    def save_model(self, request, obj, form, change):  # type: ignore[override]
+    def save_model(self, request, obj, form, change) -> None:  # type: ignore[override]
         super().save_model(request, obj, form, change)
         # Единственный активный конфиг поддерживается в модели.save()
         # Здесь ничего больше не требуется.

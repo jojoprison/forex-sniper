@@ -3,12 +3,11 @@ from __future__ import annotations
 from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.core.cache import cache
-from django.db.utils import OperationalError, ProgrammingError
 from django.db import models
+from django.db.utils import OperationalError, ProgrammingError
 
+from api.ai.choices import AIResponseStatus, AITaskType
 from api.common.models import TimeStampedModel
-from api.ai.choices import AITaskType, AIResponseStatus
-
 
 AI_ACTIVE_CONFIG_CACHE_KEY = "ai_active_config"
 
@@ -65,7 +64,9 @@ class LLMProviderConfig(models.Model):
         super().save(*args, **kwargs)
         if self.is_active:
             # Deactivate all others
-            LLMProviderConfig.objects.exclude(pk=self.pk).filter(is_active=True).update(is_active=False)
+            LLMProviderConfig.objects.exclude(pk=self.pk).filter(
+                is_active=True,
+            ).update(is_active=False)
         # Invalidate cache
         cache.delete(AI_ACTIVE_CONFIG_CACHE_KEY)
 
@@ -79,7 +80,10 @@ class LLMProviderConfig(models.Model):
         if cached is not None:
             return cached
         try:
-            obj = cls.objects.filter(is_active=True).first() or cls.objects.order_by("-updated_at").first()
+            obj = (
+                cls.objects.filter(is_active=True).first()
+                or cls.objects.order_by("-updated_at").first()
+            )
             if not obj:
                 raise cls.DoesNotExist
             model_code = obj.model.code if obj.model_id else ""
@@ -117,7 +121,12 @@ class LLMProviderConfig(models.Model):
                 # выполняет синхронный ORM‑запрос и даёт SynchronousOnlyOperation.
                 from api.ai.models import LLMModel  # type: ignore[import]
 
-                model_code = await LLMModel.objects.filter(pk=obj.model_id).values_list("code", flat=True).afirst() or ""
+                model_code = (
+                    await LLMModel.objects.filter(pk=obj.model_id)
+                    .values_list("code", flat=True)
+                    .afirst()
+                    or ""
+                )
             else:
                 model_code = ""
             data = {

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import List
-
 from openai import AsyncOpenAI
 
 
@@ -16,7 +14,10 @@ class QwenBackend:
     async def complete(self, prompt: str, **kwargs) -> str:
         messages = [{"role": "user", "content": prompt}]
         if "system" in kwargs:
-            messages.insert(0, {"role": "system", "content": kwargs.pop("system")})
+            messages.insert(
+                0,
+                {"role": "system", "content": kwargs.pop("system")},
+            )
         params = {"model": self.model, "messages": messages}
         if "temperature" in kwargs:
             params["temperature"] = float(kwargs["temperature"])
@@ -25,7 +26,8 @@ class QwenBackend:
         resp = await self.client.chat.completions.create(**params)
         return resp.choices[0].message.content or ""
 
-    async def embed(self, text: str) -> List[float]:  # pragma: no cover
+    async def embed(self, text: str) -> list[float]:  # pragma: no cover
+        msg = "Embedding API for Qwen is not supported in this backend. Use a dedicated embedding model."
         raise NotImplementedError(
-            "Embedding API for Qwen is not supported in this backend. Use a dedicated embedding model."
+            msg,
         )
