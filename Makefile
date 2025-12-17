@@ -62,7 +62,7 @@ ruff:
 	python -m ruff check .
 
 ruff-fmt:
-	python -m ruff --fix-only --unsafe-fixes .
+	python -m ruff check --fix --unsafe-fixes .
 
 test:
 	python -m pytest
