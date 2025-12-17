@@ -1,0 +1,726 @@
+# Trading API — Архитектура
+
+## Как работает приложение (простыми словами)
+
+### Общая идея
+
+Приложение получает данные о ценах валютных пар (EURUSD, USDJPY) из cTrader API, анализирует их и находит важные уровни цен (поддержка и сопротивление). Эти данные передаются на фронтенд двумя способами:
+
+1. **REST API** — когда пользователь открывает страницу, фронтенд загружает историю (последние свечи и уровни)
+2. **WebSocket** — после загрузки фронтенд подключается к WebSocket и получает обновления в реальном времени
+
+### Путь данных: откуда что берётся
+
+```
+cTrader API (источник данных)
+      │
+      ▼
+Celery Worker (фоновая задача каждый час)
+      │
+      ├──▶ Сохраняет свечи в PostgreSQL
+      │
+      └──▶ Запускает алгоритм уровней
+                  │
+                  ▼
+            Находит экстремумы (±60 свечей)
+                  │
+                  ▼
+            Сохраняет уровни в PostgreSQL
+                  │
+                  ▼
+            Публикует событие в Redis
+                  │
+                  ▼
+            WebSocket отправляет на фронтенд
+```
+
+### Что происходит когда пользователь открывает страницу
+
+1. **Фронтенд делает GET запрос** на `/api/v1/trading/candles/?symbol=EURUSD`
+   - Получает последние 100-1000 свечей (OHLCV данные)
+   - Рисует график
+
+2. **Фронтенд делает GET запрос** на `/api/v1/trading/levels/?symbol=EURUSD&is_active=true`
+   - Получает активные уровни поддержки/сопротивления
+   - Рисует горизонтальные линии на графике
+
+3. **Фронтенд подключается к WebSocket** `ws://host/ws/trading/EURUSD/`
+   - Сразу получает `snapshot` (последние данные)
+   - Держит соединение открытым для получения обновлений
+
+### Что происходит в реальном времени
+
+Когда приходит новая свеча от cTrader:
+
+1. **Celery task** получает данные
+2. **Сохраняет** свечу в базу данных
+3. **Проверяет** — это экстремум? (выше/ниже 60 соседних свечей)
+4. **Если да** — создаёт новый уровень
+5. **Проверяет** — пробит ли какой-то существующий уровень?
+6. **Публикует событие** в Redis Pub/Sub
+7. **WebSocket Consumer** получает событие из Redis
+8. **Отправляет JSON** всем подключённым клиентам
+
+### Что видит пользователь на фронте
+
+**График со свечами:**
+- Каждая свеча = 1 минута
+- Формат: open, high, low, close, volume
+- Новые свечи появляются автоматически (через WebSocket)
+
+**Уровни на графике:**
+- Красные линии = Resistance (сопротивление, цена часто отбивается вниз)
+- Зелёные линии = Support (поддержка, цена часто отбивается вверх)
+- Сплошные = активные уровни
+- Пунктирные = пробитые уровни (ещё видны 30 минут после пробоя)
+
+### Жизненный цикл уровня
+
+```
+1. СОЗДАНИЕ
+   Цена достигла максимума, который выше всех свечей ±60 минут
+   → Создаётся уровень resistance
+   → is_active = true
+   → Фронтенд рисует красную линию
+
+2. СУЩЕСТВОВАНИЕ  
+   Цена колеблется, но не пробивает уровень
+   → Уровень остаётся активным
+   → Линия на графике не меняется
+
+3. ПРОБОЙ
+   Цена превысила уровень resistance
+   → broken_at = текущее время
+   → is_active = true (ещё 30 минут)
+   → Фронтенд делает линию пунктирной
+
+4. ДЕАКТИВАЦИЯ
+   Прошло 30 минут после пробоя
+   → is_active = false
+   → Фронтенд может скрыть линию или оставить тусклой
+```
+
+### WebSocket: что приходит и когда
+
+**При подключении (сразу):**
+```json
+{
+  "type": "snapshot",
+  "candles": [/* последние 100 свечей */],
+  "levels": [/* активные уровни */]
+}
+```
+
+**Каждую минуту (новая свеча):**
+```json
+{
+  "type": "candle",
+  "data": {
+    "timestamp": "2024-01-15T10:31:00Z",
+    "open": "1.08770",
+    "high": "1.08785",
+    "low": "1.08765",
+    "close": "1.08780",
+    "volume": 890
+  }
+}
+```
+
+**Когда создан/пробит уровень:**
+```json
+{
+  "type": "level",
+  "data": {
+    "action": "created",  // или "broken" или "deactivated"
+    "level_type": "resistance",
+    "price": "1.08900",
+    "is_active": true
+  }
+}
+```
+
+### Что делать на фронтенде
+
+**Инициализация:**
+```javascript
+// 1. Загрузить историю
+const candles = await fetch('/api/v1/trading/candles/?symbol=EURUSD&limit=500');
+const levels = await fetch('/api/v1/trading/levels/?symbol=EURUSD&is_active=true');
+
+// 2. Отрисовать график
+chart.setData(candles);
+chart.addLevels(levels);
+
+// 3. Подключить WebSocket
+const ws = new WebSocket('ws://host/ws/trading/EURUSD/');
+```
+
+**Обработка WebSocket:**
+```javascript
+ws.onmessage = (event) => {
+  const msg = JSON.parse(event.data);
+  
+  switch (msg.type) {
+    case 'snapshot':
+      // Можно обновить данные если нужно
+      break;
+      
+    case 'candle':
+      // Добавить свечу справа на графике
+      chart.addCandle(msg.data);
+      break;
+      
+    case 'level':
+      if (msg.data.action === 'created') {
+        // Нарисовать новую линию
+        chart.addLevel(msg.data);
+      } else if (msg.data.action === 'broken') {
+        // Сделать линию пунктирной
+        chart.updateLevel(msg.data.price, { dashed: true });
+      } else if (msg.data.action === 'deactivated') {
+        // Скрыть или сделать тусклой
+        chart.hideLevel(msg.data.price);
+      }
+      break;
+  }
+};
+```
+
+**Поддержание соединения:**
+```javascript
+// Ping каждые 30 секунд чтобы соединение не закрылось
+setInterval(() => {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'ping' }));
+  }
+}, 30000);
+
+// Автоматическое переподключение
+ws.onclose = () => {
+  setTimeout(() => reconnect(), 5000);
+};
+```
+
+---
+
+## Обзор системы
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         FRONTEND                                 │
+│                    (React, Vue, etc.)                           │
+└───────────────────────────┬─────────────────────────────────────┘
+                            │
+            ┌───────────────┴───────────────┐
+            │                               │
+            ▼                               ▼
+    ┌───────────────┐               ┌───────────────┐
+    │   REST API    │               │   WebSocket   │
+    │  (historical) │               │    (live)     │
+    │  GET /candles │               │  /ws/trading/ │
+    │  GET /levels  │               │   snapshot +  │
+    │  GET /symbols │               │   updates     │
+    └───────┬───────┘               └───────┬───────┘
+            │                               │
+            └───────────────┬───────────────┘
+                            │
+                            ▼
+    ┌─────────────────────────────────────────────────────────────┐
+    │                      DJANGO API                              │
+    │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
+    │  │   Views     │  │  Consumers  │  │      Services       │  │
+    │  │  (DRF)      │  │ (Channels)  │  │  candles, levels,   │  │
+    │  │             │  │             │  │  ctrader            │  │
+    │  └─────────────┘  └─────────────┘  └─────────────────────┘  │
+    └───────────────────────────┬─────────────────────────────────┘
+                                │
+            ┌───────────────────┼───────────────────┐
+            │                   │                   │
+            ▼                   ▼                   ▼
+    ┌───────────────┐   ┌───────────────┐   ┌───────────────┐
+    │  PostgreSQL   │   │    Redis      │   │   RabbitMQ    │
+    │   (данные)    │   │  (cache/pub)  │   │   (Celery)    │
+    └───────────────┘   └───────────────┘   └───────────────┘
+```
+
+---
+
+## Поток данных
+
+### 1. Загрузка исторических данных
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│  cTrader    │────▶│   Celery    │────▶│   Service   │────▶│  PostgreSQL │
+│    API      │     │    Task     │     │  candles.py │     │   Candle    │
+└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
+                           │
+                           ▼
+                    ┌─────────────┐     ┌─────────────┐
+                    │   Service   │────▶│   Level     │
+                    │  levels.py  │     │   model     │
+                    └─────────────┘     └─────────────┘
+```
+
+**Celery Tasks:**
+- `sync_historical_data` — загружает 50K свечей для EURUSD и USDJPY
+- `recalculate_levels` — пересчитывает уровни поддержки/сопротивления
+- Запускаются автоматически по расписанию (каждый час)
+
+---
+
+### 2. Live данные (real-time)
+
+```
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│  cTrader    │────▶│   Event     │────▶│    Redis    │────▶│  WebSocket  │
+│    API      │     │  Publisher  │     │   Pub/Sub   │     │  Consumer   │
+└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
+                           │                                       │
+                           ▼                                       ▼
+                    ┌─────────────┐                         ┌─────────────┐
+                    │  PostgreSQL │                         │   Frontend  │
+                    │  EventLog   │                         │   (JSON)    │
+                    └─────────────┘                         └─────────────┘
+```
+
+**Event Types:**
+- `CandleReceived` — новая минутная свеча
+- `LevelUpdated` — создан/пробит/деактивирован уровень
+
+---
+
+## Компоненты
+
+### Django Apps
+
+| App | Описание | Файлы |
+|-----|----------|-------|
+| `api.trading` | Торговая логика | models, views, consumers, services |
+| `api.web` | URL routing, ASGI | urls.py, asgi.py |
+| `api.config` | Настройки Django | settings, celery, channels |
+
+### Сервисы (`api/trading/services/`)
+
+| Сервис | Назначение |
+|--------|------------|
+| `ctrader.py` | Клиент cTrader Open API (загрузка данных) |
+| `candles.py` | Работа со свечами (OHLCV) |
+| `levels.py` | Алгоритм уровней поддержки/сопротивления |
+
+### События (`api/trading/events/`)
+
+| Файл | Назначение |
+|------|------------|
+| `types.py` | Pydantic модели событий |
+| `publisher.py` | Публикация в Redis + сохранение в БД |
+| `handlers.py` | Обработчики событий |
+
+---
+
+## Алгоритм уровней
+
+### Resistance (сопротивление)
+- Находим максимум свечи
+- Проверяем что он выше всех свечей ±60 периодов
+- Если да → создаём уровень
+
+### Support (поддержка)
+- Находим минимум свечи
+- Проверяем что он ниже всех свечей ±60 периодов
+- Если да → создаём уровень
+
+### Пробой уровня
+1. Цена превысила уровень resistance (или ниже support)
+2. Устанавливается `broken_at` = текущее время
+3. Уровень остаётся активным ещё 30 минут
+4. После 30 минут → `is_active = false`
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                                                                 │
+│   Price ───────────────────●─────────────────────────────────   │
+│                           /│\                                   │
+│   Resistance ═══════════/══╪══════════════╗                     │
+│                        /   │              ║ (30 min)            │
+│                       /    │              ╚══════════ inactive  │
+│                      /     │                                    │
+│                     /   broken_at                               │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## API для Frontend
+
+### REST API (исторические данные)
+
+| Endpoint | Метод | Описание |
+|----------|-------|----------|
+| `/api/v1/trading/symbols/` | GET | Список доступных символов |
+| `/api/v1/trading/candles/?symbol=EURUSD` | GET | Свечи OHLCV |
+| `/api/v1/trading/levels/?symbol=EURUSD` | GET | Уровни поддержки/сопротивления |
+| `/api/v1/trading/health/check/` | GET | Health check |
+
+**Фильтры для `/candles/`:**
+- `symbol` (required): EURUSD, USDJPY
+- `from_time`: ISO datetime
+- `to_time`: ISO datetime
+- `limit`: 1-1000
+
+**Фильтры для `/levels/`:**
+- `symbol` (required)
+- `level_type`: support, resistance
+- `is_active`: true, false
+
+---
+
+### WebSocket API (live данные)
+
+**Подключение:**
+```
+ws://localhost:8017/ws/trading/EURUSD/
+```
+
+**Сообщения от сервера:**
+
+```javascript
+// 1. Snapshot (при подключении)
+{
+  "type": "snapshot",
+  "symbol": "EURUSD",
+  "candles": [...],  // последние 100 свечей
+  "levels": [...]    // активные уровни
+}
+
+// 2. Новая свеча
+{
+  "type": "candle",
+  "event_id": "uuid",
+  "data": {
+    "symbol": "EURUSD",
+    "timestamp": "2024-01-15T10:31:00Z",
+    "open": "1.08770",
+    "high": "1.08785",
+    "low": "1.08765",
+    "close": "1.08780",
+    "volume": 890
+  }
+}
+
+// 3. Обновление уровня
+{
+  "type": "level",
+  "event_id": "uuid",
+  "data": {
+    "action": "created",  // created | broken | deactivated
+    "level_type": "resistance",
+    "price": "1.08900",
+    "is_active": true
+  }
+}
+```
+
+**Ping/Pong:**
+```javascript
+// Отправить
+{"type": "ping"}
+
+// Получить
+{"type": "pong"}
+```
+
+---
+
+## Как использовать
+
+### Для Frontend разработчика
+
+1. **Загрузить исторические данные:**
+   ```javascript
+   const response = await fetch('/api/v1/trading/candles/?symbol=EURUSD&limit=1000');
+   const data = await response.json();
+   // data.results — массив свечей
+   ```
+
+2. **Подключиться к WebSocket:**
+   ```javascript
+   const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
+   
+   ws.onmessage = (event) => {
+     const msg = JSON.parse(event.data);
+     
+     if (msg.type === 'snapshot') {
+       // Инициализация графика
+       initChart(msg.candles, msg.levels);
+     } else if (msg.type === 'candle') {
+       // Добавить новую свечу
+       addCandle(msg.data);
+     } else if (msg.type === 'level') {
+       // Обновить уровень
+       updateLevel(msg.data);
+     }
+   };
+   ```
+
+3. **Отрисовать уровни:**
+   - Resistance → красная горизонтальная линия
+   - Support → зелёная горизонтальная линия
+   - `is_active: true` → сплошная линия
+   - `broken_at != null` → пунктирная линия
+
+---
+
+### Для Backend разработчика
+
+**Запуск:**
+```bash
+make dupb          # Docker up with build
+make test          # Unit + Integration тесты
+make smoke         # Smoke тесты (real API)
+make ddown         # Docker down
+```
+
+**Celery:**
+```bash
+# Worker уже запущен в Docker
+# Задачи выполняются автоматически по расписанию
+
+# Ручной запуск задачи (внутри контейнера)
+docker compose exec api python -c "
+from api.trading.tasks import sync_historical_data
+sync_historical_data.delay()
+"
+```
+
+**Структура проекта:**
+```
+api/
+├── trading/
+│   ├── models.py          # Candle, SupportResistanceLevel, EventLog
+│   ├── views.py           # REST API ViewSets
+│   ├── consumers.py       # WebSocket Consumer
+│   ├── tasks.py           # Celery tasks
+│   ├── services/
+│   │   ├── ctrader.py     # cTrader API client
+│   │   ├── candles.py     # Candle service
+│   │   └── levels.py      # Level algorithm
+│   └── events/
+│       ├── types.py       # Event models
+│       ├── publisher.py   # Redis pub + DB persist
+│       └── handlers.py    # Event handlers
+└── config/
+    ├── settings.py        # Django settings
+    ├── celery.py          # Celery config
+    └── channels.py        # Channels config
+```
+
+---
+
+## Конфигурация
+
+### Переменные окружения
+
+| Переменная | Описание | Default |
+|------------|----------|---------|
+| `CTRADER_CLIENT_ID` | cTrader OAuth client ID | — |
+| `CTRADER_CLIENT_SECRET` | cTrader OAuth secret | — |
+| `CTRADER_ACCESS_TOKEN` | Access token | — |
+| `CTRADER_ACCOUNT_ID` | Account ID | — |
+| `POSTGRES_HOST` | PostgreSQL host | pgbouncer |
+| `REDIS_URL` | Redis URL | redis://redis:6379/0 |
+
+### Порты
+
+| Сервис | Порт |
+|--------|------|
+| API (HTTP + WebSocket) | 8017 |
+| PostgreSQL | 5432 |
+| Redis | 6379 |
+| RabbitMQ | 5672 |
+| RabbitMQ Management | 15672 |
+
+---
+
+## Масштабирование и расширение
+
+### Как добавить новый символ (валютную пару)
+
+1. **Добавить в cTrader client:**
+   ```python
+   # api/trading/services/ctrader.py
+   SYMBOLS = ["EURUSD", "USDJPY", "GBPUSD"]  # добавить сюда
+   ```
+
+2. **Celery автоматически начнёт загружать данные** для нового символа
+
+3. **Frontend может подключиться** к новому WebSocket:
+   ```javascript
+   const ws = new WebSocket('ws://host/ws/trading/GBPUSD/');
+   ```
+
+---
+
+### Как изменить параметры алгоритма уровней
+
+```python
+# api/trading/services/levels.py
+
+LOOKBACK_PERIODS = 60      # ±60 свечей для поиска экстремума
+BREAKOUT_CONTINUATION = 30  # 30 минут после пробоя
+```
+
+Изменить эти константы → перезапустить Docker → новые уровни будут строиться по новым правилам.
+
+---
+
+### Как добавить новый тип события
+
+1. **Создать событие:**
+   ```python
+   # api/trading/events/types.py
+   class MyNewEvent(BaseEvent):
+       source: str = "my_service"
+       custom_field: str
+   ```
+
+2. **Опубликовать:**
+   ```python
+   # в любом месте кода
+   from api.trading.events.publisher import EventPublisher
+   
+   publisher = EventPublisher()
+   await publisher.publish(MyNewEvent(custom_field="value"))
+   ```
+
+3. **Обработать в WebSocket:**
+   ```python
+   # api/trading/consumers.py — добавить в handle_event()
+   ```
+
+---
+
+### Как добавить новый REST endpoint
+
+1. **Создать ViewSet:**
+   ```python
+   # api/trading/views.py
+   class MyViewSet(GenericViewSet):
+       @action(detail=False, methods=["get"])
+       def my_action(self, request):
+           return Response({"data": "value"})
+   ```
+
+2. **Зарегистрировать в urls:**
+   ```python
+   # api/trading/urls.py
+   router.register("my-endpoint", MyViewSet, basename="my-endpoint")
+   ```
+
+---
+
+### Как добавить новую Celery задачу
+
+1. **Создать task:**
+   ```python
+   # api/trading/tasks.py
+   @shared_task(bind=True, queue="trading")
+   def my_task(self):
+       # логика
+       pass
+   ```
+
+2. **Добавить в расписание:**
+   ```python
+   # tasks/celery_schedule.py
+   beat_schedule["my-task"] = {
+       "task": "api.trading.tasks.my_task",
+       "schedule": crontab(minute="*/5"),  # каждые 5 минут
+   }
+   ```
+
+---
+
+### Как добавить новую модель
+
+1. **Создать модель:**
+   ```python
+   # api/trading/models.py
+   class MyModel(models.Model):
+       name = models.CharField(max_length=100)
+       # ...
+   ```
+
+2. **Создать миграцию:**
+   ```bash
+   docker compose exec api python manage.py makemigrations
+   docker compose exec api python manage.py migrate
+   ```
+
+3. **Зарегистрировать в admin:**
+   ```python
+   # api/trading/admin.py
+   @admin.register(MyModel)
+   class MyModelAdmin(admin.ModelAdmin):
+       list_display = ["name"]
+   ```
+
+---
+
+### Горизонтальное масштабирование
+
+| Компонент | Как масштабировать |
+|-----------|-------------------|
+| **API** | Запустить несколько контейнеров за load balancer |
+| **WebSocket** | Все инстансы подключены к Redis Pub/Sub — данные синхронизируются автоматически |
+| **Celery** | Запустить несколько workers с разными очередями |
+| **PostgreSQL** | Read replicas для тяжёлых запросов |
+| **Redis** | Redis Cluster для высокой доступности |
+
+---
+
+### Что удалить если не нужно
+
+| Если не нужно | Что удалить |
+|---------------|-------------|
+| **Уровни поддержки/сопротивления** | Убрать вызов `LevelService` из `candles.py` |
+| **WebSocket** | Убрать `channels` из `INSTALLED_APPS`, удалить `consumers.py` |
+| **Celery tasks** | Закомментировать в `celery_schedule.py` |
+| **Какой-то символ** | Убрать из `SYMBOLS` в `ctrader.py` |
+
+---
+
+## Чеклист готовности
+
+### Тестовое задание — всё реализовано ✅
+
+| Требование | Статус | Где реализовано |
+|------------|--------|-----------------|
+| cTrader API (EURUSD, USDJPY) | ✅ | `api/trading/services/ctrader.py` |
+| OHLCV данные, 1 минута | ✅ | `api/trading/models.py` (Candle) |
+| 50 000 периодов | ✅ | `api/trading/tasks.py` (sync_historical_data) |
+| Уровни ±60 периодов | ✅ | `api/trading/services/levels.py` |
+| Пробой + 30 минут | ✅ | `api/trading/services/levels.py` |
+| HTTP API (historical) | ✅ | `api/trading/views.py` |
+| WebSocket (live) | ✅ | `api/trading/consumers.py` |
+| Документация для frontend | ✅ | `docs/FRONTEND_API.md` |
+
+### Что нужно для production
+
+1. **Заполнить cTrader credentials** в `.env` (см. `docs/CTRADER_SETUP.md`)
+2. **Настроить домен** и SSL сертификат
+3. **Увеличить лимиты** в `api/config/rest.py` если нужно
+
+---
+
+## Документация
+
+| Файл | Описание |
+|------|----------|
+| `docs/FRONTEND_API.md` | Подробная документация API для frontend |
+| `docs/CTRADER_SETUP.md` | Гайд по получению cTrader credentials |
+| `docs/ARCHITECTURE.md` | Этот файл |
+| `/docs/` (URL) | Swagger UI |
+| `/redoc/` (URL) | ReDoc |
+| `/admin/` (URL) | Django Admin (русский интерфейс) |

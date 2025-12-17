@@ -18,4 +18,5 @@ include(
     "celery.py",
     "cache.py",
     "axes.py",
+    "channels.py",
 )

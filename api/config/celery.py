@@ -38,11 +38,13 @@ task_default_queue = "default"
 task_queues = (
     Queue("default", Exchange("default"), routing_key="default"),
     Queue("ai", Exchange("ai"), routing_key="ai"),
+    Queue("trading", Exchange("trading"), routing_key="trading"),
 )
 
 # Optional: task routing rules (module or task name patterns)
 task_routes = {
     "api.ai.*": {"queue": "ai", "routing_key": "ai"},
+    "api.trading.*": {"queue": "trading", "routing_key": "trading"},
 }
 
 # Centralized beat schedule import (optional file)

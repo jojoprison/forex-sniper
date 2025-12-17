@@ -1,0 +1,175 @@
+{
+  "info": {
+    "name": "Trading API",
+    "description": "API для получения OHLCV данных и уровней поддержки/сопротивления",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/trading/health/check/"
+          }
+        },
+        {
+          "name": "Seed Test Data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"EURUSD\",\n  \"count\": 100\n}"
+            },
+            "url": "{{base_url}}/api/v1/trading/health/seed/"
+          }
+        },
+        {
+          "name": "Cleanup Test Data",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/api/v1/trading/health/cleanup/?symbol=EURUSD"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Symbols",
+      "item": [
+        {
+          "name": "Get All Symbols",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/api/v1/trading/symbols/"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Candles",
+      "item": [
+        {
+          "name": "Get Candles (EURUSD)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/candles/?symbol=EURUSD&limit=100",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "candles", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"},
+                {"key": "limit", "value": "100"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Candles (USDJPY)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/candles/?symbol=USDJPY&limit=100",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "candles", ""],
+              "query": [
+                {"key": "symbol", "value": "USDJPY"},
+                {"key": "limit", "value": "100"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Candles with Time Filter",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/candles/?symbol=EURUSD&from_time=2024-01-01T00:00:00Z&to_time=2024-01-02T00:00:00Z",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "candles", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"},
+                {"key": "from_time", "value": "2024-01-01T00:00:00Z"},
+                {"key": "to_time", "value": "2024-01-02T00:00:00Z"}
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Levels",
+      "item": [
+        {
+          "name": "Get All Levels (EURUSD)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/levels/?symbol=EURUSD",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "levels", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Active Levels Only",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/levels/?symbol=EURUSD&is_active=true",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "levels", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"},
+                {"key": "is_active", "value": "true"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Resistance Levels",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/levels/?symbol=EURUSD&level_type=resistance",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "levels", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"},
+                {"key": "level_type", "value": "resistance"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Support Levels",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/api/v1/trading/levels/?symbol=EURUSD&level_type=support",
+              "host": ["{{base_url}}"],
+              "path": ["api", "v1", "trading", "levels", ""],
+              "query": [
+                {"key": "symbol", "value": "EURUSD"},
+                {"key": "level_type", "value": "support"}
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8017"
+    }
+  ]
+}

@@ -11,6 +11,8 @@ ENVIRONMENT = getenv("ENVIRONMENT", "local")
 HOST = getenv("HOST", "localhost")
 
 INSTALLED_APPS = [
+    "daphne",
+    "channels",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -21,9 +23,11 @@ INSTALLED_APPS = [
     "axes",
     "silk",
     "rest_framework",
+    "django_filters",
     "drf_spectacular",
     "api.ai.apps.AiConfig",
     "api.user.apps.UserConfig",
+    "api.trading.apps.TradingConfig",
 ]
 
 MIDDLEWARE = [
