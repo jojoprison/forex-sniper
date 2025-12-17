@@ -295,53 +295,89 @@ class CTraderClient:
             return 0
 
         # cTrader ограничивает M1 данные 21 днями за запрос
-        now = datetime.now(tz=UTC)
-        max_days = 21  # Максимум для M1
-        from_time = now - timedelta(days=max_days)
-
-        response = await self._send(
-            PAYLOAD_GET_TRENDBARS_REQ,
-            {
-                "ctidTraderAccountId": self.account_id,
-                "symbolId": symbol_id,
-                "period": PERIOD_M1,
-                "fromTimestamp": int(from_time.timestamp() * 1000),
-                "toTimestamp": int(now.timestamp() * 1000),
-            },
-        )
-
-        if (
-            not response
-            or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES
-        ):
-            logger.error("ctrader_trendbars_failed", response=response)
-            return 0
-
-        trendbars = response.get("payload", {}).get("trendbar", [])
-        count = 0
-
+        # Для 50000 свечей нужно ~35 дней, делаем несколько запросов
         from api.trading.services.candles import CandleService
 
-        for trendbar in trendbars:
-            candle = self._transform_trendbar(trendbar, symbol)
-            await CandleService.save_candle(
-                symbol=candle["symbol"],
-                timestamp=candle["timestamp"].isoformat(),
-                open_price=candle["open"],
-                high=candle["high"],
-                low=candle["low"],
-                close=candle["close"],
-                volume=candle["volume"],
+        total_count = 0
+        now = datetime.now(tz=UTC)
+        max_days_per_request = 21
+        minutes_per_day = 24 * 60  # 1440 минут
+
+        # Вычисляем сколько дней нужно для limit свечей
+        total_days_needed = (limit // minutes_per_day) + 1
+        chunks = (total_days_needed // max_days_per_request) + 1
+
+        logger.info(
+            "ctrader_historical_loading",
+            symbol=symbol,
+            limit=limit,
+            chunks=chunks,
+        )
+
+        for chunk in range(chunks):
+            if total_count >= limit:
+                break
+
+            # Вычисляем временной диапазон для этого чанка
+            to_time = now - timedelta(days=chunk * max_days_per_request)
+            from_time = to_time - timedelta(days=max_days_per_request)
+
+            response = await self._send(
+                PAYLOAD_GET_TRENDBARS_REQ,
+                {
+                    "ctidTraderAccountId": self.account_id,
+                    "symbolId": symbol_id,
+                    "period": PERIOD_M1,
+                    "fromTimestamp": int(from_time.timestamp() * 1000),
+                    "toTimestamp": int(to_time.timestamp() * 1000),
+                },
             )
-            count += 1
+
+            if (
+                not response
+                or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES
+            ):
+                logger.error(
+                    "ctrader_trendbars_failed",
+                    response=response,
+                    chunk=chunk,
+                )
+                continue
+
+            trendbars = response.get("payload", {}).get("trendbar", [])
+
+            for trendbar in trendbars:
+                if total_count >= limit:
+                    break
+
+                candle = self._transform_trendbar(trendbar, symbol)
+                await CandleService.save_candle(
+                    symbol=candle["symbol"],
+                    timestamp=candle["timestamp"].isoformat(),
+                    open_price=candle["open"],
+                    high=candle["high"],
+                    low=candle["low"],
+                    close=candle["close"],
+                    volume=candle["volume"],
+                )
+                total_count += 1
+
+            logger.info(
+                "ctrader_historical_chunk_loaded",
+                symbol=symbol,
+                chunk=chunk + 1,
+                chunks=chunks,
+                count=len(trendbars),
+                total=total_count,
+            )
 
         logger.info(
             "ctrader_historical_loaded",
             symbol=symbol,
-            count=count,
+            count=total_count,
         )
 
-        return count
+        return total_count
 
     async def _generate_mock_historical_data(
         self,
