@@ -16,7 +16,6 @@ Backend для получения OHLCV данных из cTrader Open API, по
 
 ```bash
 cp .env.example .env
-# Отредактировать .env при необходимости
 ```
 
 ### 2. Запустить Docker
