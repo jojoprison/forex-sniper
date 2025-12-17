@@ -159,23 +159,34 @@ test_openapi() {
     fi
 }
 
-# 7. WebSocket Test (если есть websocat)
+# 7. WebSocket Test
 test_websocket() {
     log_header "WebSocket Connection"
     
-    if command -v websocat &> /dev/null; then
-        # Используем websocat для проверки WebSocket
-        RESPONSE=$(echo '{"type":"ping"}' | timeout 5 websocat -n1 "$WS_URL/ws/trading/EURUSD/" 2>/dev/null || echo "error")
+    # Используем Python скрипт для теста WebSocket
+    SCRIPT_DIR="$(dirname "$0")"
+    
+    if [ -f "$SCRIPT_DIR/ws_test.py" ]; then
+        # Используем python из venv если есть, иначе python3
+        PYTHON="${SCRIPT_DIR}/../.venv/bin/python"
+        [ ! -f "$PYTHON" ] && PYTHON="python3"
+        RESULT=$(SMOKE_WS_URL="$WS_URL" "$PYTHON" "$SCRIPT_DIR/ws_test.py" 2>/dev/null)
         
-        if echo "$RESPONSE" | grep -q "snapshot\|pong"; then
+        if echo "$RESULT" | grep -q '"status": "ok"'; then
             log_success "WebSocket connection OK"
-            log_info "Received: $(echo "$RESPONSE" | head -c 100)..."
+            CANDLES=$(echo "$RESULT" | grep -o '"candles_count": [0-9]*' | cut -d: -f2 | tr -d ' ')
+            LEVELS=$(echo "$RESULT" | grep -o '"levels_count": [0-9]*' | cut -d: -f2 | tr -d ' ')
+            log_info "Snapshot: $CANDLES candles, $LEVELS levels"
+            log_success "Ping/Pong works"
+        elif echo "$RESULT" | grep -q '"status": "skip"'; then
+            log_info "websockets not installed in Python, skipping"
+            log_info "Install: pip install websockets"
         else
-            log_error "WebSocket connection failed"
+            MSG=$(echo "$RESULT" | grep -o '"message": "[^"]*"' | cut -d'"' -f4)
+            log_error "WebSocket failed: $MSG"
         fi
     else
-        log_info "websocat not installed, skipping WebSocket test"
-        log_info "Install: brew install websocat (macOS) or cargo install websocat"
+        log_info "ws_test.py not found, skipping WebSocket test"
     fi
 }
 
