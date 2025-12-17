@@ -10,18 +10,16 @@ ENV UV_SYSTEM_PYTHON=1 \
 
 WORKDIR /application
 
-# Copy pyproject.toml and uv.lock first for better layer caching
-COPY pyproject.toml uv.lock* ./
+# Copy all project files
+COPY . .
 
 # Install dependencies with uv pip (using BuildKit cache mount for speed)
 ARG ENVIRONMENT=production
 RUN --mount=type=cache,target=/root/.cache/uv \
     if [ "$ENVIRONMENT" = "local" ]; then \
       echo "[docker] ENVIRONMENT=local: Installing with dev dependencies" && \
-      uv pip install --system -e ".[dev]"; \
+      uv pip install --system ".[dev]"; \
     else \
       echo "[docker] ENVIRONMENT=$ENVIRONMENT: Installing production dependencies" && \
-      uv pip install --system -e .; \
+      uv pip install --system .; \
     fi
-
-COPY . .
