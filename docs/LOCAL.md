@@ -21,12 +21,11 @@ Celery, тесты/линтинг, полезные команды и трабл
 cp .env.example .env
 ```
 
-2) (Опционально, без Docker) Установите зависимости в venv:
+2) (Опционально, без Docker) Установите зависимости через uv:
 
 ```bash
-python3.13 -m venv .venv
+uv sync --extra dev
 source .venv/bin/activate
-pip install -r requirements.txt
 ```
 
 ---
@@ -171,8 +170,8 @@ CELERY_TASK_EAGER_PROPAGATES=false
 
 ```bash
 make test          # pytest
-make fmt           # ruff --fix-only, black форматирование
-make lint          # ruff, black --check, mypy
+make fmt           # ruff format + ruff check --fix
+make lint          # ruff format --check, ruff check, mypy
 make mypy          # статическая типизация
 
 # Тесты на SQLite (in-memory)

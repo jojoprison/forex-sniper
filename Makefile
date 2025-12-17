@@ -47,22 +47,17 @@ admin:
 
 # Tests, linters & formatters
 fmt:
-	make -k ruff-fmt black
+	python -m ruff format .
+	python -m ruff check --fix --unsafe-fixes .
+
+fmt-check:
+	python -m ruff format --check .
 
 lint:
-	make -k ruff black-check mypy
-
-black:
-	python -m black .
-
-black-check:
-	python -m black --check .
+	make -k fmt-check ruff mypy
 
 ruff:
 	python -m ruff check .
-
-ruff-fmt:
-	python -m ruff check --fix --unsafe-fixes .
 
 test:
 	python -m pytest
