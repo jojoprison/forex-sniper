@@ -7,7 +7,19 @@ Backend предоставляет два способа получения да
 1. **REST API** — для исторических данных (HTTP)
 2. **WebSocket API** — для real-time данных
 
-**Base URL**: `http://localhost:8017` (или ваш хост)
+**Base URL**: `http://localhost:8017` (dev) или ваш production хост
+
+### Доступные символы
+
+| Символ | Описание | Таймфрейм |
+|--------|----------|----------|
+| EURUSD | Euro / US Dollar | 1 минута |
+| USDJPY | US Dollar / Japanese Yen | 1 минута |
+
+### Глубина данных
+
+- **Исторические данные**: до 50 000 минутных периодов (~35 дней)
+- **Live данные**: real-time через WebSocket
 
 ---
 
@@ -156,6 +168,54 @@ GET /api/v1/trading/health/check/
 ```json
 {
   "status": "ok"
+}
+```
+
+---
+
+#### 5. Seed Test Data (только dev)
+
+```
+POST /api/v1/trading/health/seed/
+```
+
+**Body (JSON):**
+
+```json
+{
+  "symbol": "EURUSD",
+  "count": 20
+}
+```
+
+**Пример ответа:**
+
+```json
+{
+  "status": "seeded",
+  "symbol": "EURUSD",
+  "candles_created": 20,
+  "levels_created": 2
+}
+```
+
+> ⚠️ Этот endpoint доступен только в dev/local окружении для тестирования.
+
+---
+
+#### 6. Cleanup Test Data (только dev)
+
+```
+DELETE /api/v1/trading/health/cleanup/?symbol=EURUSD
+```
+
+**Пример ответа:**
+
+```json
+{
+  "status": "cleaned",
+  "candles_deleted": 20,
+  "levels_deleted": 2
 }
 ```
 
@@ -456,6 +516,15 @@ class TradingWebSocket {
 2. **Обрабатывайте reconnect** — WebSocket может отключиться, реализуйте автоматическое переподключение
 3. **Используйте cursor pagination** — для больших объёмов данных используйте параметр `cursor`
 4. **Кэшируйте данные** — snapshot содержит последние 100 свечей, кэшируйте их локально
+5. **Уровни поддержки/сопротивления**:
+   - **Resistance**: максимум, превышающий ±60 периодов
+   - **Support**: минимум, ниже ±60 периодов
+   - После пробоя уровень активен ещё 30 минут, затем деактивируется
+6. **Отрисовка уровней на графике**:
+   - Активные уровни (`is_active: true`) — сплошная линия
+   - Пробитые уровни (`broken_at != null`) — пунктирная линия
+   - Resistance — красный цвет
+   - Support — зелёный цвет
 
 ---
 
