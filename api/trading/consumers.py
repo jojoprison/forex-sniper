@@ -1,0 +1,104 @@
+from __future__ import annotations
+
+import json
+from typing import TYPE_CHECKING
+
+from channels.generic.websocket import AsyncWebsocketConsumer
+
+from api.config.logging import get_logger
+
+if TYPE_CHECKING:
+    pass
+
+logger = get_logger(__name__)
+
+
+class TradingConsumer(AsyncWebsocketConsumer):
+    """WebSocket consumer для real-time trading данных."""
+
+    async def connect(self) -> None:
+        self.symbol = self.scope["url_route"]["kwargs"]["symbol"].upper()
+        self.room_group_name = f"trading_{self.symbol}"
+
+        await self.channel_layer.group_add(
+            self.room_group_name,
+            self.channel_name,
+        )
+        await self.accept()
+
+        logger.info(
+            "websocket_connected",
+            symbol=self.symbol,
+            channel=self.channel_name,
+        )
+
+        await self.send_snapshot()
+
+    async def disconnect(self, close_code: int) -> None:
+        await self.channel_layer.group_discard(
+            self.room_group_name,
+            self.channel_name,
+        )
+        logger.info(
+            "websocket_disconnected",
+            symbol=self.symbol,
+            close_code=close_code,
+        )
+
+    async def receive(self, text_data: str) -> None:
+        """Handle incoming messages from client."""
+        try:
+            data = json.loads(text_data)
+            message_type = data.get("type")
+
+            if message_type == "ping":
+                await self.send(json.dumps({"type": "pong"}))
+
+        except json.JSONDecodeError:
+            await self.send(json.dumps({"type": "error", "message": "Invalid JSON"}))
+
+    async def send_snapshot(self) -> None:
+        """Send initial snapshot of candles and levels on connect."""
+        from api.trading.services.candles import CandleService
+        from api.trading.services.levels import LevelService
+
+        candles = await CandleService.get_recent_candles(
+            symbol=self.symbol,
+            limit=100,
+        )
+        levels = await LevelService.get_active_levels(symbol=self.symbol)
+
+        await self.send(
+            json.dumps(
+                {
+                    "type": "snapshot",
+                    "symbol": self.symbol,
+                    "candles": candles,
+                    "levels": levels,
+                },
+            ),
+        )
+
+    async def candle_update(self, event: dict) -> None:
+        """Handle candle update from channel layer."""
+        await self.send(
+            json.dumps(
+                {
+                    "type": "candle",
+                    "event_id": event.get("event_id"),
+                    "data": event.get("data"),
+                },
+            ),
+        )
+
+    async def level_update(self, event: dict) -> None:
+        """Handle level update from channel layer."""
+        await self.send(
+            json.dumps(
+                {
+                    "type": "level",
+                    "event_id": event.get("event_id"),
+                    "data": event.get("data"),
+                },
+            ),
+        )
