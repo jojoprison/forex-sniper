@@ -117,28 +117,27 @@ CTRADER_HISTORICAL_LIMIT=50000
 
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
-│  cTrader API    │────▶│ ctrader_worker  │────▶│     Redis       │
-│  (Protobuf/TCP) │     │  (Python 3.11)  │     │   Pub/Sub       │
-└─────────────────┘     └─────────────────┘     └────────┬────────┘
-                                                         │
-                                                         ▼
+│  cTrader API    │────▶│  CTraderClient  │────▶│   PostgreSQL    │
+│  (JSON/WSS)     │     │  (Django API)   │     │   (Candles)     │
+└─────────────────┘     └────────┬────────┘     └─────────────────┘
+                                 │
+                                 ▼
                         ┌─────────────────┐     ┌─────────────────┐
-                        │  WebSocket      │◀────│ Redis Consumer  │
-                        │  (Frontend)     │     │  (Django API)   │
+                        │  EventPublisher │────▶│   WebSocket     │
+                        │  (Redis Pub/Sub)│     │   (Frontend)    │
                         └─────────────────┘     └─────────────────┘
 ```
 
 **Компоненты:**
 
-| Сервис | Описание |
+| Модуль | Описание |
 |--------|----------|
-| `ctrader_worker` | Отдельный Docker контейнер с Python 3.11 и ctrader-open-api SDK |
-| `CTraderRedisConsumer` | Слушает Redis и обрабатывает события от worker |
-| `CandleReceived` | Событие новой свечи, сохраняется в БД и публикуется в WebSocket |
+| `CTraderClient` | JSON WebSocket клиент в `api/trading/services/ctrader.py` |
+| `CandleService` | Сохранение свечей в БД |
+| `EventPublisher` | Публикация событий в WebSocket через Redis |
 
 **Без credentials:**
-- Автоматически используются mock данные
-- `ctrader_worker` работает в idle режиме
+- Автоматически используются mock данные для разработки/тестирования
 
 ---
 
