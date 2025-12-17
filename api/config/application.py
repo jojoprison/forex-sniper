@@ -24,7 +24,6 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "api.ai.apps.AiConfig",
     "api.user.apps.UserConfig",
-    "api.creator_studio.apps.CreatorStudioConfig",
 ]
 
 MIDDLEWARE = [
