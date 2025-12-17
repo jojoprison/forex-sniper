@@ -284,6 +284,20 @@ ws.onclose = () => {
 ### 2. Live данные (real-time)
 
 ```
+┌─────────────┐     ┌─────────────────────────────────────────────────────┐
+│  cTrader    │     │                   Django API                         │
+│  WebSocket  │────▶│  CTraderClient → handle_candle_received() →          │
+│  (WSS:5035) │     │  → LevelService → EventPublisher → Redis Pub/Sub     │
+└─────────────┘     └───────────────────────────┬─────────────────────────┘
+                                                │
+                                                ▼
+                    ┌─────────────┐     ┌─────────────┐
+                    │  WebSocket  │────▶│   Frontend  │
+                    │  Consumer   │     │   (JSON)    │
+                    └─────────────┘     └─────────────┘
+```
+
+```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
 │  cTrader    │────▶│   Event     │────▶│    Redis    │────▶│  WebSocket  │
 │    API      │     │  Publisher  │     │   Pub/Sub   │     │  Consumer   │
@@ -316,7 +330,7 @@ ws.onclose = () => {
 
 | Сервис | Назначение |
 |--------|------------|
-| `ctrader.py` | Клиент cTrader Open API (загрузка данных) |
+| `ctrader.py` | JSON WebSocket клиент cTrader Open API |
 | `candles.py` | Работа со свечами (OHLCV) |
 | `levels.py` | Алгоритм уровней поддержки/сопротивления |
 
