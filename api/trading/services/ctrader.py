@@ -19,14 +19,31 @@ CTRADER_HOST = getenv("CTRADER_HOST", "demo.ctraderapi.com")
 CTRADER_PORT = int(getenv("CTRADER_PORT", "5035"))
 
 
+def has_ctrader_credentials() -> bool:
+    """Проверить наличие cTrader credentials."""
+    return bool(
+        CTRADER_CLIENT_ID
+        and CTRADER_CLIENT_SECRET
+        and CTRADER_ACCESS_TOKEN
+        and CTRADER_ACCOUNT_ID
+    )
+
+
 class CTraderClient:
     """Клиент для cTrader Open API.
 
     cTrader Open API использует Protobuf over TCP/SSL.
     Документация: https://help.ctrader.com/open-api/
 
-    TODO: Реализовать полную интеграцию с cTrader Open API.
-    Сейчас это заглушка с симуляцией данных для демонстрации архитектуры.
+    Архитектура интеграции:
+    - Реальные данные: ctrader_worker (отдельный сервис) → Redis Pub/Sub → CTraderRedisConsumer
+    - Mock данные: генерируются локально если credentials не настроены
+
+    При наличии credentials данные приходят автоматически от ctrader_worker сервиса
+    через Redis. Этот клиент используется для:
+    1. Проверки наличия credentials
+    2. Генерации mock данных для разработки/тестирования
+    3. Получения списка символов
     """
 
     def __init__(self) -> None:
@@ -37,24 +54,28 @@ class CTraderClient:
         self.host = CTRADER_HOST
         self.port = CTRADER_PORT
         self._connected = False
+        self._use_real_data = has_ctrader_credentials()
 
     async def connect(self) -> None:
-        """Установить соединение с cTrader API."""
-        if not self.access_token:
+        """Установить соединение с cTrader API.
+
+        При наличии credentials данные приходят от ctrader_worker через Redis.
+        Без credentials используются mock данные.
+        """
+        if not self._use_real_data:
             logger.warning(
                 "ctrader_no_credentials",
                 message="cTrader credentials not configured, using mock data",
             )
             return
 
+        # С реальными credentials данные идут через ctrader_worker → Redis
         logger.info(
-            "ctrader_connecting",
+            "ctrader_real_mode",
+            message="Real data mode - data comes from ctrader_worker via Redis",
             host=self.host,
-            port=self.port,
         )
-
         self._connected = True
-        logger.info("ctrader_connected")
 
     async def disconnect(self) -> None:
         """Закрыть соединение."""
@@ -68,6 +89,12 @@ class CTraderClient:
         timeframe: str = "M1",
     ) -> int:
         """Получить исторические свечи.
+
+        При наличии credentials данные загружаются автоматически
+        ctrader_worker сервисом и публикуются в Redis.
+        CTraderRedisConsumer слушает Redis и сохраняет данные в БД.
+
+        Без credentials генерируются mock данные.
 
         Args:
             symbol: Символ валютной пары (EURUSD, USDJPY)
@@ -83,11 +110,21 @@ class CTraderClient:
             symbol=symbol,
             limit=limit,
             timeframe=timeframe,
+            use_real_data=self._use_real_data,
         )
 
-        if not self.access_token:
+        if not self._use_real_data:
             return await self._generate_mock_historical_data(symbol, limit)
 
+        # При реальных данных ctrader_worker автоматически загружает историю
+        # и публикует в Redis. CTraderRedisConsumer обрабатывает и сохраняет.
+        logger.info(
+            "ctrader_historical_from_worker",
+            symbol=symbol,
+            message="Historical data is loaded by ctrader_worker service",
+        )
+
+        # Возвращаем 0 - данные придут асинхронно через Redis
         return 0
 
     async def _generate_mock_historical_data(
@@ -166,15 +203,32 @@ class CTraderClient:
     async def subscribe_live(self, symbol: str) -> None:
         """Подписаться на live данные.
 
+        При наличии credentials live данные приходят автоматически
+        от ctrader_worker через Redis Pub/Sub.
+
+        Без credentials запускается симуляция.
+
         Args:
             symbol: Символ валютной пары
 
         """
-        logger.info("subscribing_live", symbol=symbol)
+        logger.info(
+            "subscribing_live",
+            symbol=symbol,
+            use_real_data=self._use_real_data,
+        )
 
-        if not self.access_token:
+        if not self._use_real_data:
             await self._simulate_live_feed(symbol)
             return
+
+        # При реальных данных ctrader_worker уже подписан на live данные
+        # и публикует их в Redis. CTraderRedisConsumer обрабатывает их.
+        logger.info(
+            "ctrader_live_from_worker",
+            symbol=symbol,
+            message="Live data comes from ctrader_worker via Redis",
+        )
 
     async def _simulate_live_feed(self, symbol: str) -> None:
         """Симуляция live feed для демонстрации."""

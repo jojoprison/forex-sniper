@@ -97,13 +97,48 @@ CTRADER_CLIENT_ID=your_client_id_here
 CTRADER_CLIENT_SECRET=your_client_secret_here
 CTRADER_ACCESS_TOKEN=your_access_token_here
 CTRADER_ACCOUNT_ID=12345678
-CTRADER_HOST=demo.ctraderapi.com
-CTRADER_PORT=5035
+# demo или live
+CTRADER_HOST_TYPE=demo
+# Символы для отслеживания (через запятую)
+CTRADER_SYMBOLS=EURUSD,USDJPY
+# Таймфрейм: M1, M5, M15, M30, H1, H4, D1
+CTRADER_TIMEFRAME=M1
+# Количество исторических свечей для загрузки
+CTRADER_HISTORICAL_LIMIT=50000
 ```
 
 **Важно:**
-- Для **demo** аккаунта: `CTRADER_HOST=demo.ctraderapi.com`
-- Для **live** аккаунта: `CTRADER_HOST=live.ctraderapi.com`
+- Для **demo** аккаунта: `CTRADER_HOST_TYPE=demo`
+- Для **live** аккаунта: `CTRADER_HOST_TYPE=live`
+
+---
+
+## Архитектура интеграции
+
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  cTrader API    │────▶│ ctrader_worker  │────▶│     Redis       │
+│  (Protobuf/TCP) │     │  (Python 3.11)  │     │   Pub/Sub       │
+└─────────────────┘     └─────────────────┘     └────────┬────────┘
+                                                         │
+                                                         ▼
+                        ┌─────────────────┐     ┌─────────────────┐
+                        │  WebSocket      │◀────│ Redis Consumer  │
+                        │  (Frontend)     │     │  (Django API)   │
+                        └─────────────────┘     └─────────────────┘
+```
+
+**Компоненты:**
+
+| Сервис | Описание |
+|--------|----------|
+| `ctrader_worker` | Отдельный Docker контейнер с Python 3.11 и ctrader-open-api SDK |
+| `CTraderRedisConsumer` | Слушает Redis и обрабатывает события от worker |
+| `CandleReceived` | Событие новой свечи, сохраняется в БД и публикуется в WebSocket |
+
+**Без credentials:**
+- Автоматически используются mock данные
+- `ctrader_worker` работает в idle режиме
 
 ---
 
