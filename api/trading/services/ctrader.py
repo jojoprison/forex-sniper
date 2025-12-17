@@ -96,6 +96,7 @@ class CTraderClient:
         self._symbol_ids: dict[str, int] = {}
         self._running = False
         self._msg_id = 0
+        self._listen_task: asyncio.Task | None = None
 
     def _next_msg_id(self) -> str:
         """Генерация уникального ID сообщения."""
@@ -356,7 +357,7 @@ class CTraderClient:
         }
         base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
 
-        now = datetime.utcnow()
+        now = datetime.now(tz=UTC)
         count = 0
 
         import random
@@ -469,7 +470,7 @@ class CTraderClient:
 
         # Запускаем слушатель live событий
         self._running = True
-        asyncio.create_task(self._listen_live_events(symbol))
+        self._listen_task = asyncio.create_task(self._listen_live_events(symbol))
 
     async def _listen_live_events(self, symbol: str) -> None:
         """Слушать live события от cTrader."""
@@ -519,7 +520,7 @@ class CTraderClient:
                                 close=str(candle["close"]),
                             )
 
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     # Таймаут - отправляем heartbeat для поддержания соединения
                     continue
 
@@ -562,7 +563,7 @@ class CTraderClient:
             event = CandleReceived(
                 correlation_id=correlation_id,
                 symbol=symbol.upper(),
-                candle_timestamp=datetime.utcnow(),
+                candle_timestamp=datetime.now(tz=UTC),
                 open=open_price,
                 high=high,
                 low=low,
