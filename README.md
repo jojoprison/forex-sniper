@@ -8,24 +8,11 @@
 
 Backend для получения OHLCV данных из cTrader Open API, построения уровней поддержки/сопротивления и передачи данных через HTTP и WebSocket.
 
-## 📋 Что реализовано
-
-| Функция | Статус |
-|---------|--------|
-| cTrader API (EURUSD, USDJPY) | ✅ |
-| OHLCV данные, 1 минута | ✅ |
-| Глубина 50 000 периодов | ✅ |
-| Уровни поддержки/сопротивления (±60 периодов) | ✅ |
-| Пробой уровня + 30 минут | ✅ |
-| HTTP API (исторические данные) | ✅ |
-| WebSocket (live данные) | ✅ |
-| Документация для frontend | ✅ |
-
----
-
 ## 🚀 Быстрый старт
 
 ### 1. Настроить окружение
+
+Скопируй файл конфигурации:
 
 ```bash
 cp .env.example .env
@@ -35,64 +22,18 @@ cp .env.example .env
 ### 2. Запустить Docker
 
 ```bash
-make upb    # Запуск с пересборкой образов
+make upb
 ```
 
-### 3. Создать тестовые данные
+### 3. Проверить что всё работает
+
+Команда `make smoke` автоматически создаёт тестовые данные, проверяет API и WebSocket, затем очищает данные:
 
 ```bash
-curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
-  -H "Content-Type: application/json" \
-  -d '{"symbol":"EURUSD","count":100}'
-
-curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
-  -H "Content-Type: application/json" \
-  -d '{"symbol":"USDJPY","count":100}'
+make smoke
 ```
 
-### 4. Проверить API
-
-```bash
-# Свечи
-curl http://localhost:8017/api/v1/trading/candles/?symbol=EURUSD
-
-# Уровни
-curl http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD
-
-# Символы
-curl http://localhost:8017/api/v1/trading/symbols/
-```
-
-### 5. Подключить WebSocket
-
-```javascript
-const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
-ws.onmessage = (e) => console.log(JSON.parse(e.data));
-```
-
----
-
-## 📚 Документация
-
-| Ссылка | Описание |
-|--------|----------|
-| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Интерактивная документация API |
-| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Альтернативная документация |
-| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Django админка (на русском) |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура системы |
-| [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Гайд для frontend разработчика |
-
-### 🔐 Вход в админку
-
-Администратор создаётся **автоматически** при первом запуске из переменных `.env`:
-
-| Переменная | По умолчанию |
-|------------|--------------|
-| `DJANGO_ADMIN_USERNAME` | `admin` |
-| `DJANGO_ADMIN_PASSWORD` | `admin` |
-| `DJANGO_ADMIN_EMAIL` | `admin@admin.com` |
-
-> ⚠️ Измени пароль в `.env` перед деплоем на продакшн!
+> 💡 Если хочешь потестировать вручную — смотри раздел [Ручное тестирование](#-ручное-тестирование) ниже.
 
 ---
 
@@ -100,10 +41,24 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 
 Импортируй коллекцию для тестирования API:
 
-1. Скачай коллекцию: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
-2. Открой Postman → Import → вставь ссылку или выбери файл
+1. Скачай: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
+2. Postman → Import → вставь ссылку или выбери файл
 3. Переменная `base_url` по умолчанию `http://localhost:8017`
-4. Чтобы изменить URL: Edit Collection → Variables → `base_url`
+4. Изменить URL: Edit Collection → Variables → `base_url`
+
+---
+
+## 📚 Документация
+
+| Ссылка | Описание |
+|--------|----------|
+| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Классическая дока — Swagger |
+| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Альтернативная дока — ReDoc |
+| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Админка (логин: `admin`, пароль: `admin`) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура системы |
+| [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Гайд для frontend разработчика |
+
+> 🔐 Данные для входа в админку берутся из `.env`. По умолчанию: логин `admin`, пароль `admin`. Измени перед деплоем!
 
 ---
 
@@ -134,11 +89,32 @@ ws://localhost:8017/ws/trading/{symbol}/
 
 ---
 
-## 🧪 Тестирование
+## 🧪 Ручное тестирование
 
+Всё что делает `make smoke` можно сделать вручную:
+
+**Создать тестовые данные:**
 ```bash
-make test    # Unit + Integration тесты (39 тестов)
-make smoke   # Smoke тесты с реальными запросами (21 тест)
+curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"EURUSD","count":100}'
+
+curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"USDJPY","count":100}'
+```
+
+**Проверить API:**
+```bash
+curl http://localhost:8017/api/v1/trading/candles/?symbol=EURUSD
+curl http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD
+curl http://localhost:8017/api/v1/trading/symbols/
+```
+
+**Подключить WebSocket:**
+```javascript
+const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
+ws.onmessage = (e) => console.log(JSON.parse(e.data));
 ```
 
 ---
@@ -171,10 +147,10 @@ docs/
 | Переменная | Описание |
 |------------|----------|
 | `API_PORT` | Порт API (default: 8017) |
-| `CTRADER_CLIENT_ID` | cTrader OAuth client ID |
-| `CTRADER_CLIENT_SECRET` | cTrader OAuth secret |
-| `CTRADER_ACCESS_TOKEN` | Access token |
-| `CTRADER_ACCOUNT_ID` | Account ID |
+| `CTRADER_CLIENT_ID` | cTrader OAuth client ID ([см. гайд](docs/CTRADER_SETUP.md)) |
+| `CTRADER_CLIENT_SECRET` | cTrader OAuth secret ([см. гайд](docs/CTRADER_SETUP.md)) |
+| `CTRADER_ACCESS_TOKEN` | Access token ([см. гайд](docs/CTRADER_SETUP.md)) |
+| `CTRADER_ACCOUNT_ID` | Account ID ([см. гайд](docs/CTRADER_SETUP.md)) |
 
 ### Команды Make
 
@@ -194,91 +170,31 @@ docs/
 
 Backend for fetching OHLCV data from cTrader Open API, building support/resistance levels, and exposing data via HTTP and WebSocket.
 
-## 📋 Features
-
-| Feature | Status |
-|---------|--------|
-| cTrader API (EURUSD, USDJPY) | ✅ |
-| OHLCV data, 1 minute | ✅ |
-| 50,000 periods depth | ✅ |
-| Support/Resistance levels (±60 periods) | ✅ |
-| Level breakout + 30 minutes | ✅ |
-| HTTP API (historical data) | ✅ |
-| WebSocket (live data) | ✅ |
-| Frontend documentation | ✅ |
-
----
-
 ## 🚀 Quick Start
 
 ### 1. Configure environment
 
+Copy config file:
+
 ```bash
 cp .env.example .env
-# Edit .env if needed
 ```
 
 ### 2. Start Docker
 
 ```bash
-make upb    # Start with image rebuild
+make upb
 ```
 
-### 3. Create test data
+### 3. Verify everything works
+
+Command `make smoke` automatically creates test data, tests API and WebSocket, then cleans up:
 
 ```bash
-curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
-  -H "Content-Type: application/json" \
-  -d '{"symbol":"EURUSD","count":100}'
-
-curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
-  -H "Content-Type: application/json" \
-  -d '{"symbol":"USDJPY","count":100}'
+make smoke
 ```
 
-### 4. Test API
-
-```bash
-# Candles
-curl http://localhost:8017/api/v1/trading/candles/?symbol=EURUSD
-
-# Levels
-curl http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD
-
-# Symbols
-curl http://localhost:8017/api/v1/trading/symbols/
-```
-
-### 5. Connect WebSocket
-
-```javascript
-const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
-ws.onmessage = (e) => console.log(JSON.parse(e.data));
-```
-
----
-
-## 📚 Documentation
-
-| Link | Description |
-|------|-------------|
-| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Interactive API docs |
-| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Alternative docs |
-| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Django admin panel |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
-| [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Frontend developer guide |
-
-### 🔐 Admin Login
-
-Admin user is created **automatically** on first run from `.env` variables:
-
-| Variable | Default |
-|----------|---------|
-| `DJANGO_ADMIN_USERNAME` | `admin` |
-| `DJANGO_ADMIN_PASSWORD` | `admin` |
-| `DJANGO_ADMIN_EMAIL` | `admin@admin.com` |
-
-> ⚠️ Change password in `.env` before production deploy!
+> 💡 For manual testing see [Manual Testing](#-manual-testing) section below.
 
 ---
 
@@ -287,9 +203,23 @@ Admin user is created **automatically** on first run from `.env` variables:
 Import collection for API testing:
 
 1. Download: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
-2. Open Postman → Import → paste link or select file
+2. Postman → Import → paste link or select file
 3. Variable `base_url` defaults to `http://localhost:8017`
-4. To change URL: Edit Collection → Variables → `base_url`
+4. Change URL: Edit Collection → Variables → `base_url`
+
+---
+
+## 📚 Documentation
+
+| Link | Description |
+|------|-------------|
+| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Classic docs — Swagger |
+| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Alternative docs — ReDoc |
+| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Admin panel (login: `admin`, password: `admin`) |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
+| [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Frontend developer guide |
+
+> 🔐 Admin credentials from `.env`. Default: login `admin`, password `admin`. Change before deploy!
 
 ---
 
@@ -320,16 +250,49 @@ ws://localhost:8017/ws/trading/{symbol}/
 
 ---
 
-## 🧪 Testing
+## 🧪 Manual Testing
 
+Everything `make smoke` does can be done manually:
+
+**Create test data:**
 ```bash
-make test    # Unit + Integration tests (39 tests)
-make smoke   # Smoke tests with real requests (21 tests)
+curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"EURUSD","count":100}'
+
+curl -X POST http://localhost:8017/api/v1/trading/health/seed/ \
+  -H "Content-Type: application/json" \
+  -d '{"symbol":"USDJPY","count":100}'
+```
+
+**Test API:**
+```bash
+curl http://localhost:8017/api/v1/trading/candles/?symbol=EURUSD
+curl http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD
+curl http://localhost:8017/api/v1/trading/symbols/
+```
+
+**Connect WebSocket:**
+```javascript
+const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
+ws.onmessage = (e) => console.log(JSON.parse(e.data));
 ```
 
 ---
 
-## ⚙️ Make Commands
+## ⚙️ Configuration
+
+### Environment variables (.env)
+
+| Variable | Description |
+|----------|-------------|
+| `API_PORT` | API port (default: 8017) |
+| `CTRADER_CLIENT_ID` | cTrader OAuth client ID ([see guide](docs/CTRADER_SETUP.md)) |
+| `CTRADER_CLIENT_SECRET` | cTrader OAuth secret ([see guide](docs/CTRADER_SETUP.md)) |
+| `CTRADER_ACCESS_TOKEN` | Access token ([see guide](docs/CTRADER_SETUP.md)) |
+| `CTRADER_ACCOUNT_ID` | Account ID ([see guide](docs/CTRADER_SETUP.md)) |
+
+### Make Commands
 
 | Command | Description |
 |---------|-------------|
