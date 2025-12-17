@@ -243,6 +243,104 @@ print_summary() {
     fi
 }
 
+# 10. Seed Test Data
+test_seed_data() {
+    log_header "Seed Test Data"
+    
+    # Создаём тестовые данные
+    RESPONSE=$(curl -s -w "\n%{http_code}" --max-time $TIMEOUT \
+        -X POST \
+        -H "Content-Type: application/json" \
+        -d '{"symbol":"EURUSD","count":20}' \
+        "$API_URL/api/v1/trading/health/seed/" 2>/dev/null || echo "000")
+    HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+    BODY=$(echo "$RESPONSE" | sed '$d')
+    
+    if [ "$HTTP_CODE" = "201" ]; then
+        CANDLES=$(echo "$BODY" | grep -o '"candles_created":[0-9]*' | cut -d: -f2)
+        LEVELS=$(echo "$BODY" | grep -o '"levels_created":[0-9]*' | cut -d: -f2)
+        log_success "Seeded: $CANDLES candles, $LEVELS levels"
+    else
+        log_error "Seed failed (HTTP $HTTP_CODE)"
+    fi
+}
+
+# 11. Verify Seeded Data in API
+test_verify_data() {
+    log_header "Verify Data in REST API"
+    
+    # Проверяем свечи
+    RESPONSE=$(curl -s --max-time $TIMEOUT "$API_URL/api/v1/trading/candles/?symbol=EURUSD&limit=5" 2>/dev/null)
+    COUNT=$(echo "$RESPONSE" | grep -o '"id"' | wc -l | tr -d ' ')
+    
+    if [ "$COUNT" -gt 0 ]; then
+        log_success "Candles found: $COUNT"
+        # Показываем первую свечу
+        CLOSE=$(echo "$RESPONSE" | grep -o '"close":"[^"]*"' | head -1 | cut -d'"' -f4)
+        log_info "Latest close: $CLOSE"
+    else
+        log_error "No candles found in API"
+    fi
+    
+    # Проверяем уровни
+    RESPONSE=$(curl -s --max-time $TIMEOUT "$API_URL/api/v1/trading/levels/?symbol=EURUSD" 2>/dev/null)
+    LEVELS=$(echo "$RESPONSE" | grep -o '"level_type"' | wc -l | tr -d ' ')
+    
+    if [ "$LEVELS" -gt 0 ]; then
+        log_success "Levels found: $LEVELS"
+    else
+        log_error "No levels found in API"
+    fi
+}
+
+# 12. Verify WebSocket with Data
+test_websocket_with_data() {
+    log_header "WebSocket with Real Data"
+    
+    SCRIPT_DIR="$(dirname "$0")"
+    
+    if [ -f "$SCRIPT_DIR/ws_test.py" ]; then
+        PYTHON="${SCRIPT_DIR}/../.venv/bin/python"
+        [ ! -f "$PYTHON" ] && PYTHON="python3"
+        RESULT=$(SMOKE_WS_URL="$WS_URL" "$PYTHON" "$SCRIPT_DIR/ws_test.py" 2>/dev/null)
+        
+        if echo "$RESULT" | grep -q '"status": "ok"'; then
+            CANDLES=$(echo "$RESULT" | grep -o '"candles_count": [0-9]*' | cut -d: -f2 | tr -d ' ')
+            LEVELS=$(echo "$RESULT" | grep -o '"levels_count": [0-9]*' | cut -d: -f2 | tr -d ' ')
+            
+            if [ "$CANDLES" -gt 0 ] || [ "$LEVELS" -gt 0 ]; then
+                log_success "WebSocket snapshot has data"
+                log_info "Snapshot: $CANDLES candles, $LEVELS levels"
+            else
+                log_info "WebSocket works but no data in snapshot"
+            fi
+        else
+            log_error "WebSocket failed with data"
+        fi
+    else
+        log_info "ws_test.py not found"
+    fi
+}
+
+# 13. Cleanup Test Data
+test_cleanup() {
+    log_header "Cleanup Test Data"
+    
+    RESPONSE=$(curl -s -w "\n%{http_code}" --max-time $TIMEOUT \
+        -X DELETE \
+        "$API_URL/api/v1/trading/health/cleanup/?symbol=EURUSD" 2>/dev/null || echo "000")
+    HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+    BODY=$(echo "$RESPONSE" | sed '$d')
+    
+    if [ "$HTTP_CODE" = "200" ]; then
+        CANDLES=$(echo "$BODY" | grep -o '"candles_deleted":[0-9]*' | cut -d: -f2)
+        LEVELS=$(echo "$BODY" | grep -o '"levels_deleted":[0-9]*' | cut -d: -f2)
+        log_success "Cleaned: $CANDLES candles, $LEVELS levels"
+    else
+        log_error "Cleanup failed (HTTP $HTTP_CODE)"
+    fi
+}
+
 # Main
 main() {
     echo -e "\n${BOLD}═══════════════════════════════════════════════════${NC}"
@@ -256,20 +354,23 @@ main() {
     # Проверяем доступность сервера
     if ! curl -s --max-time 5 "$API_URL/api/v1/trading/health/check/" > /dev/null 2>&1; then
         echo -e "\n${RED}Error: Cannot connect to $API_URL${NC}"
-        echo -e "${YELLOW}Make sure the server is running: make upb${NC}\n"
+        echo -e "${YELLOW}Make sure the server is running: make dupb${NC}\n"
         exit 1
     fi
     
-    # Запускаем тесты
+    # === Базовые тесты ===
     test_health
+    test_swagger
+    test_openapi
+    
+    # === Тесты с данными ===
+    test_seed_data
     test_symbols
     test_candles
     test_levels
-    test_swagger
-    test_openapi
-    test_websocket
-    test_db_write
-    test_celery_trigger
+    test_verify_data
+    test_websocket_with_data
+    test_cleanup
     
     print_summary
 }

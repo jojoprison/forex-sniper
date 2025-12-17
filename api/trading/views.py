@@ -156,3 +156,107 @@ class HealthViewSet(GenericViewSet):
     @action(detail=False, methods=["get"])
     def check(self, request: "Request") -> Response:
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
+
+    @extend_schema(
+        summary="Seed test data",
+        description="Создать тестовые данные (только для dev/test).",
+        responses={201: {"type": "object"}},
+    )
+    @action(detail=False, methods=["post"])
+    def seed(self, request: "Request") -> Response:
+        """Создать тестовые данные для smoke тестов."""
+        import os
+        from datetime import timedelta
+        from decimal import Decimal
+
+        from django.conf import settings
+        from django.utils import timezone
+
+        # Только для dev/local окружения
+        if os.getenv("ENVIRONMENT") not in ("local", "dev", "test", None):
+            return Response(
+                {"error": "Seed is disabled in production"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        now = timezone.now()
+        symbol = request.data.get("symbol", "EURUSD")
+        count = min(int(request.data.get("count", 10)), 100)
+
+        # Создаём свечи
+        candles_created = 0
+        for i in range(count):
+            ts = now - timedelta(minutes=i)
+            base_price = Decimal("1.08500") if symbol == "EURUSD" else Decimal("149.500")
+            candle, created = Candle.objects.get_or_create(
+                symbol=symbol,
+                timestamp=ts,
+                defaults={
+                    "open": base_price + Decimal(str(i * 0.0001)),
+                    "high": base_price + Decimal(str(i * 0.0001 + 0.001)),
+                    "low": base_price + Decimal(str(i * 0.0001 - 0.001)),
+                    "close": base_price + Decimal(str(i * 0.0001 + 0.0005)),
+                    "volume": 1000 + i * 100,
+                },
+            )
+            if created:
+                candles_created += 1
+
+        # Создаём уровни
+        levels_created = 0
+        for level_type, price_offset in [("resistance", Decimal("0.01")), ("support", Decimal("-0.01"))]:
+            base = Decimal("1.09000") if symbol == "EURUSD" else Decimal("150.000")
+            level, created = SupportResistanceLevel.objects.get_or_create(
+                symbol=symbol,
+                level_type=level_type,
+                price=base + price_offset,
+                defaults={
+                    "formed_at": now - timedelta(hours=1),
+                    "touch_count": 3,
+                },
+            )
+            if created:
+                levels_created += 1
+
+        return Response(
+            {
+                "status": "seeded",
+                "symbol": symbol,
+                "candles_created": candles_created,
+                "levels_created": levels_created,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @extend_schema(
+        summary="Cleanup test data",
+        description="Удалить тестовые данные (только для dev/test).",
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["delete"])
+    def cleanup(self, request: "Request") -> Response:
+        """Удалить все данные (для smoke тестов)."""
+        import os
+
+        if os.getenv("ENVIRONMENT") not in ("local", "dev", "test", None):
+            return Response(
+                {"error": "Cleanup is disabled in production"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        symbol = request.query_params.get("symbol")
+        if symbol:
+            candles_deleted, _ = Candle.objects.filter(symbol=symbol).delete()
+            levels_deleted, _ = SupportResistanceLevel.objects.filter(symbol=symbol).delete()
+        else:
+            candles_deleted, _ = Candle.objects.all().delete()
+            levels_deleted, _ = SupportResistanceLevel.objects.all().delete()
+
+        return Response(
+            {
+                "status": "cleaned",
+                "candles_deleted": candles_deleted,
+                "levels_deleted": levels_deleted,
+            },
+            status=status.HTTP_200_OK,
+        )
