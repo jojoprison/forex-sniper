@@ -1,22 +1,59 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+import json
+import ssl
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from os import getenv
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from api.config.logging import get_logger
 from api.trading.events.handlers import handle_candle_received
 from api.trading.events.types import CandleReceived
 
+if TYPE_CHECKING:
+    import websockets
+
 logger = get_logger(__name__)
 
+# cTrader credentials
 CTRADER_CLIENT_ID = getenv("CTRADER_CLIENT_ID", "")
 CTRADER_CLIENT_SECRET = getenv("CTRADER_CLIENT_SECRET", "")
 CTRADER_ACCESS_TOKEN = getenv("CTRADER_ACCESS_TOKEN", "")
 CTRADER_ACCOUNT_ID = getenv("CTRADER_ACCOUNT_ID", "")
-CTRADER_HOST = getenv("CTRADER_HOST", "demo.ctraderapi.com")
-CTRADER_PORT = int(getenv("CTRADER_PORT", "5035"))
+CTRADER_HOST_TYPE = getenv("CTRADER_HOST_TYPE", "demo")  # demo или live
+
+# WebSocket endpoints
+CTRADER_DEMO_HOST = "demo.ctraderapi.com"
+CTRADER_LIVE_HOST = "live.ctraderapi.com"
+CTRADER_PORT = 5035
+
+# Payload types для JSON API
+PAYLOAD_APP_AUTH_REQ = 2100
+PAYLOAD_APP_AUTH_RES = 2101
+PAYLOAD_ACCOUNT_AUTH_REQ = 2102
+PAYLOAD_ACCOUNT_AUTH_RES = 2103
+PAYLOAD_SYMBOLS_LIST_REQ = 2114
+PAYLOAD_SYMBOLS_LIST_RES = 2115
+PAYLOAD_GET_TRENDBARS_REQ = 2137
+PAYLOAD_GET_TRENDBARS_RES = 2138
+PAYLOAD_SUBSCRIBE_SPOTS_REQ = 2127
+PAYLOAD_SUBSCRIBE_SPOTS_RES = 2128
+PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_REQ = 2135
+PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES = 2136
+PAYLOAD_SPOT_EVENT = 2126
+PAYLOAD_HEARTBEAT = 51
+
+# Trendbar periods
+PERIOD_M1 = 1
+PERIOD_M5 = 2
+PERIOD_M15 = 3
+PERIOD_M30 = 4
+PERIOD_H1 = 5
+PERIOD_H4 = 6
+PERIOD_D1 = 7
 
 
 def has_ctrader_credentials() -> bool:
@@ -30,38 +67,43 @@ def has_ctrader_credentials() -> bool:
 
 
 class CTraderClient:
-    """Клиент для cTrader Open API.
+    """Клиент для cTrader Open API через JSON WebSocket.
 
-    cTrader Open API использует Protobuf over TCP/SSL.
     Документация: https://help.ctrader.com/open-api/
 
-    Архитектура интеграции:
-    - Реальные данные: ctrader_worker (отдельный сервис) → Redis Pub/Sub → CTraderRedisConsumer
-    - Mock данные: генерируются локально если credentials не настроены
-
-    При наличии credentials данные приходят автоматически от ctrader_worker сервиса
-    через Redis. Этот клиент используется для:
-    1. Проверки наличия credentials
-    2. Генерации mock данных для разработки/тестирования
-    3. Получения списка символов
+    Использует JSON API через WebSocket (без внешних SDK).
+    При отсутствии credentials генерируются mock данные.
     """
 
     def __init__(self) -> None:
         self.client_id = CTRADER_CLIENT_ID
         self.client_secret = CTRADER_CLIENT_SECRET
         self.access_token = CTRADER_ACCESS_TOKEN
-        self.account_id = CTRADER_ACCOUNT_ID
-        self.host = CTRADER_HOST
+        self.account_id = int(CTRADER_ACCOUNT_ID) if CTRADER_ACCOUNT_ID else 0
+
+        # Выбор хоста
+        self.host = (
+            CTRADER_LIVE_HOST
+            if CTRADER_HOST_TYPE.lower() == "live"
+            else CTRADER_DEMO_HOST
+        )
         self.port = CTRADER_PORT
+
+        self._ws: websockets.WebSocketClientProtocol | None = None
         self._connected = False
+        self._authenticated = False
         self._use_real_data = has_ctrader_credentials()
+        self._symbol_ids: dict[str, int] = {}
+        self._running = False
+        self._msg_id = 0
+
+    def _next_msg_id(self) -> str:
+        """Генерация уникального ID сообщения."""
+        self._msg_id += 1
+        return f"msg_{self._msg_id}"
 
     async def connect(self) -> None:
-        """Установить соединение с cTrader API.
-
-        При наличии credentials данные приходят от ctrader_worker через Redis.
-        Без credentials используются mock данные.
-        """
+        """Установить соединение с cTrader API."""
         if not self._use_real_data:
             logger.warning(
                 "ctrader_no_credentials",
@@ -69,18 +111,88 @@ class CTraderClient:
             )
             return
 
-        # С реальными credentials данные идут через ctrader_worker → Redis
-        logger.info(
-            "ctrader_real_mode",
-            message="Real data mode - data comes from ctrader_worker via Redis",
-            host=self.host,
-        )
-        self._connected = True
+        import websockets
+
+        uri = f"wss://{self.host}:{self.port}"
+        ssl_context = ssl.create_default_context()
+
+        logger.info("ctrader_connecting", host=self.host, port=self.port)
+
+        try:
+            self._ws = await websockets.connect(uri, ssl=ssl_context)
+            self._connected = True
+            logger.info("ctrader_connected")
+
+            # Авторизация приложения
+            await self._auth_application()
+            # Авторизация аккаунта
+            await self._auth_account()
+
+        except Exception:
+            logger.exception("ctrader_connection_failed")
+            self._connected = False
 
     async def disconnect(self) -> None:
         """Закрыть соединение."""
+        self._running = False
+        if self._ws:
+            await self._ws.close()
+            self._ws = None
         self._connected = False
+        self._authenticated = False
         logger.info("ctrader_disconnected")
+
+    async def _send(self, payload_type: int, payload: dict) -> dict | None:
+        """Отправить сообщение и получить ответ."""
+        if not self._ws:
+            return None
+
+        msg = {
+            "clientMsgId": self._next_msg_id(),
+            "payloadType": payload_type,
+            "payload": payload,
+        }
+
+        await self._ws.send(json.dumps(msg))
+
+        # Ждём ответ
+        response = await self._ws.recv()
+        return json.loads(response)
+
+    async def _auth_application(self) -> bool:
+        """Авторизация приложения."""
+        response = await self._send(
+            PAYLOAD_APP_AUTH_REQ,
+            {
+                "clientId": self.client_id,
+                "clientSecret": self.client_secret,
+            },
+        )
+
+        if response and response.get("payloadType") == PAYLOAD_APP_AUTH_RES:
+            logger.info("ctrader_app_authenticated")
+            return True
+
+        logger.error("ctrader_app_auth_failed", response=response)
+        return False
+
+    async def _auth_account(self) -> bool:
+        """Авторизация аккаунта."""
+        response = await self._send(
+            PAYLOAD_ACCOUNT_AUTH_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "accessToken": self.access_token,
+            },
+        )
+
+        if response and response.get("payloadType") == PAYLOAD_ACCOUNT_AUTH_RES:
+            self._authenticated = True
+            logger.info("ctrader_account_authenticated")
+            return True
+
+        logger.error("ctrader_account_auth_failed", response=response)
+        return False
 
     async def fetch_historical_candles(
         self,
