@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from decimal import Decimal
+from decimal import Decimal  # noqa: TC003 - required at runtime for Pydantic
 from typing import Literal
 from uuid import uuid4
 
