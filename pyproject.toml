@@ -1,11 +1,7 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
 [project]
 name = "forex-sniper"
 version = "0.1.0"
-description = "Backend for forex trading signals"
+description = "Backend for Forex Trading signals"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -57,8 +53,8 @@ dev = [
     "ruff-lsp==0.0.62",
 ]
 
-[tool.hatch.build.targets.wheel]
-packages = []
+[tool.uv]
+package = false
 
 [tool.black]
 line-length = 80
