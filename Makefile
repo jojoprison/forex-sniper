@@ -11,6 +11,19 @@ run-server-prod:
 		--threads ${THREADS} \
 		--timeout 480
 
+run-asgi-local:
+	python -m uvicorn api.web.asgi:application --host 0.0.0.0 --port 8000 --reload
+
+run-asgi-prod:
+	python -m uvicorn api.web.asgi:application \
+		--host 0.0.0.0 \
+		--port 80 \
+		--workers ${WORKERS} \
+		--timeout-keep-alive 120 \
+		--timeout-graceful-shutdown 30 \
+		--limit-concurrency 1000 \
+		--loop uvloop
+
 run-bot-local:
 	python -m bot
 
@@ -22,6 +35,12 @@ run-celery-local:
 
 run-celery-prod:
 	celery -A tasks.app worker -Q default,ai -n worker@%h --loglevel=INFO
+
+run-celery-trading-local:
+	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES celery -A tasks.app worker -Q trading -n trading@%h --loglevel=DEBUG
+
+run-celery-trading-prod:
+	celery -A tasks.app worker -Q trading -n trading@%h --loglevel=INFO
 
 run-celery-beat:
 	celery -A tasks.app beat -l INFO

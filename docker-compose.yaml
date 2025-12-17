@@ -9,7 +9,8 @@ services:
     environment:
       WORKERS: ${WORKERS:-2}
       THREADS: ${THREADS:-2}
-    command: make migrate run-server-prod
+      WS_PORT: 80
+    command: make migrate run-asgi-prod
     ports:
       - "${API_PORT}:80"
     depends_on:
