@@ -1,15 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from api.config.logging import get_logger
 from api.trading.events.publisher import event_publisher
 from api.trading.events.types import CandleReceived, LevelUpdated
 from api.trading.services.candles import CandleService
 from api.trading.services.levels import LevelService
-
-if TYPE_CHECKING:
-    pass
 
 logger = get_logger(__name__)
 

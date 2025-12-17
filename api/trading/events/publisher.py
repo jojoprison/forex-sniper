@@ -22,7 +22,7 @@ class EventPublisher:
     async def publish(
         self,
         channel: str,
-        event: "BaseEvent",
+        event: BaseEvent,
         *,
         persist: bool = True,
     ) -> None:
@@ -32,6 +32,7 @@ class EventPublisher:
             channel: Канал для публикации (например, "trading_EURUSD")
             event: Событие для публикации
             persist: Сохранять ли в БД (по умолчанию True)
+
         """
         event_data = event.model_dump(mode="json")
 
@@ -63,7 +64,7 @@ class EventPublisher:
             persisted=persist,
         )
 
-    async def _persist_event(self, event: "BaseEvent") -> None:
+    async def _persist_event(self, event: BaseEvent) -> None:
         """Сохранить событие в БД для персистентности."""
         from api.trading.models import EventLog
 
@@ -75,7 +76,7 @@ class EventPublisher:
             payload=event.model_dump(mode="json"),
         )
 
-    def _get_handler_name(self, event: "BaseEvent") -> str:
+    def _get_handler_name(self, event: BaseEvent) -> str:
         """Получить имя handler'а для события."""
         from api.trading.events.types import CandleReceived, LevelUpdated
 

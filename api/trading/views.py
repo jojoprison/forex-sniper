@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+import os
+from datetime import timedelta
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from django.db.models import Count, Max, Min
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import mixins, status
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
@@ -154,7 +162,7 @@ class HealthViewSet(GenericViewSet):
         responses={200: {"type": "object", "properties": {"status": {"type": "string"}}}},
     )
     @action(detail=False, methods=["get"])
-    def check(self, request: "Request") -> Response:
+    def check(self, request: Request) -> Response:
         return Response({"status": "ok"}, status=status.HTTP_200_OK)
 
     @extend_schema(
@@ -163,15 +171,8 @@ class HealthViewSet(GenericViewSet):
         responses={201: {"type": "object"}},
     )
     @action(detail=False, methods=["post"])
-    def seed(self, request: "Request") -> Response:
+    def seed(self, request: Request) -> Response:
         """Создать тестовые данные для smoke тестов."""
-        import os
-        from datetime import timedelta
-        from decimal import Decimal
-
-        from django.conf import settings
-        from django.utils import timezone
-
         # Только для dev/local окружения
         if os.getenv("ENVIRONMENT") not in ("local", "dev", "test", None):
             return Response(
@@ -188,7 +189,7 @@ class HealthViewSet(GenericViewSet):
         for i in range(count):
             ts = now - timedelta(minutes=i)
             base_price = Decimal("1.08500") if symbol == "EURUSD" else Decimal("149.500")
-            candle, created = Candle.objects.get_or_create(
+            _candle, created = Candle.objects.get_or_create(
                 symbol=symbol,
                 timestamp=ts,
                 defaults={
@@ -206,7 +207,7 @@ class HealthViewSet(GenericViewSet):
         levels_created = 0
         for level_type, price_offset in [("resistance", Decimal("0.01")), ("support", Decimal("-0.01"))]:
             base = Decimal("1.09000") if symbol == "EURUSD" else Decimal("150.000")
-            level, created = SupportResistanceLevel.objects.get_or_create(
+            _level, created = SupportResistanceLevel.objects.get_or_create(
                 symbol=symbol,
                 level_type=level_type,
                 price=base + price_offset,
@@ -234,10 +235,8 @@ class HealthViewSet(GenericViewSet):
         responses={200: {"type": "object"}},
     )
     @action(detail=False, methods=["delete"])
-    def cleanup(self, request: "Request") -> Response:
+    def cleanup(self, request: Request) -> Response:
         """Удалить все данные (для smoke тестов)."""
-        import os
-
         if os.getenv("ENVIRONMENT") not in ("local", "dev", "test", None):
             return Response(
                 {"error": "Cleanup is disabled in production"},

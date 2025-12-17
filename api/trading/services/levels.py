@@ -66,9 +66,9 @@ class LevelService:
     @classmethod
     def find_resistance_levels(
         cls,
-        candles: list["Candle"],
+        candles: list[Candle],
         lookback: int = LOOKBACK_PERIODS,
-    ) -> list[tuple["Candle", Decimal]]:
+    ) -> list[tuple[Candle, Decimal]]:
         """Найти уровни сопротивления.
 
         Resistance: максимум, который превышает предыдущие и последующие N периодов.
@@ -95,9 +95,9 @@ class LevelService:
     @classmethod
     def find_support_levels(
         cls,
-        candles: list["Candle"],
+        candles: list[Candle],
         lookback: int = LOOKBACK_PERIODS,
-    ) -> list[tuple["Candle", Decimal]]:
+    ) -> list[tuple[Candle, Decimal]]:
         """Найти уровни поддержки.
 
         Support: минимум, который ниже предыдущих и последующих N периодов.
@@ -151,9 +151,7 @@ class LevelService:
         for level in active_levels:
             is_broken = False
 
-            if level.level_type == "resistance" and current_price > level.price:
-                is_broken = True
-            elif level.level_type == "support" and current_price < level.price:
+            if (level.level_type == "resistance" and current_price > level.price) or (level.level_type == "support" and current_price < level.price):
                 is_broken = True
 
             if is_broken and level.broken_at is None:

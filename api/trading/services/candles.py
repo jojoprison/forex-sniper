@@ -60,10 +60,10 @@ class CandleService:
         cls,
         symbol: str,
         timestamp: str,
-        open_price: "Decimal",
-        high: "Decimal",
-        low: "Decimal",
-        close: "Decimal",
+        open_price: Decimal,
+        high: Decimal,
+        low: Decimal,
+        close: Decimal,
         volume: int,
     ) -> dict:
         """Сохранить свечу в БД."""

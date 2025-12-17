@@ -2,7 +2,12 @@ from __future__ import annotations
 
 from rest_framework.routers import DefaultRouter
 
-from api.trading.views import CandleViewSet, HealthViewSet, LevelViewSet, SymbolViewSet
+from api.trading.views import (
+    CandleViewSet,
+    HealthViewSet,
+    LevelViewSet,
+    SymbolViewSet,
+)
 
 router = DefaultRouter()
 router.register(r"candles", CandleViewSet, basename="candles")

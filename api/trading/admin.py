@@ -5,7 +5,6 @@ from django.utils.html import format_html
 
 from api.trading.models import Candle, EventLog, SupportResistanceLevel
 
-
 # Настройка заголовков админки
 admin.site.site_header = "Trading API — Админка"
 admin.site.site_title = "Trading API"
@@ -51,7 +50,7 @@ class CandleAdmin(admin.ModelAdmin):
         change = obj.close - obj.open
         if change > 0:
             return format_html('<span style="color: green;">▲ +{}</span>', change)
-        elif change < 0:
+        if change < 0:
             return format_html('<span style="color: red;">▼ {}</span>', change)
         return format_html('<span style="color: gray;">—</span>')
 

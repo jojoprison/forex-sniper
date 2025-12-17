@@ -17,6 +17,7 @@ def sync_historical_data(symbol: str | None = None) -> dict:
 
     Args:
         symbol: Символ для синхронизации (или все если None)
+
     """
     from api.trading.services.ctrader import CTraderClient
 
@@ -42,6 +43,7 @@ def recalculate_levels(symbol: str | None = None) -> dict:
 
     Args:
         symbol: Символ для пересчёта (или все если None)
+
     """
     from api.trading.services.levels import LevelService
 
@@ -66,6 +68,7 @@ def cleanup_old_events(days: int = 7) -> dict:
 
     Args:
         days: Удалить события старше N дней
+
     """
     from api.trading.models import EventLog
 
@@ -83,6 +86,7 @@ def start_live_feed(symbol: str) -> dict:
 
     Args:
         symbol: Символ для подписки
+
     """
     from api.trading.services.ctrader import CTraderClient
 

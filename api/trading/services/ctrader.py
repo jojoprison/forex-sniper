@@ -4,14 +4,10 @@ import asyncio
 from datetime import datetime, timedelta
 from decimal import Decimal
 from os import getenv
-from typing import TYPE_CHECKING
 
 from api.config.logging import get_logger
 from api.trading.events.handlers import handle_candle_received
 from api.trading.events.types import CandleReceived
-
-if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator
 
 logger = get_logger(__name__)
 
@@ -80,9 +76,8 @@ class CTraderClient:
 
         Returns:
             Количество полученных свечей
-        """
-        from api.trading.services.candles import CandleService
 
+        """
         logger.info(
             "fetching_historical_candles",
             symbol=symbol,
@@ -167,6 +162,7 @@ class CTraderClient:
 
         Args:
             symbol: Символ валютной пары
+
         """
         logger.info("subscribing_live", symbol=symbol)
 
