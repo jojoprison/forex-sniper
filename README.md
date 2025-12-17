@@ -118,6 +118,54 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 
 ---
 
+## ⏰ Тестирование Celery задач
+
+Celery автоматически выполняет задачи по расписанию:
+
+| Задача | Частота | Описание |
+|--------|---------|----------|
+| `sync_historical_data` | Каждый час | Загрузка 50000 свечей |
+| `recalculate_levels` | Каждые 5 мин | Пересчёт уровней (±60 периодов) |
+| `start_live_feed` | Каждый час | Запуск live данных |
+
+**Ручной запуск задач (для теста):**
+
+```bash
+# Загрузить 50000 mock свечей для EURUSD и USDJPY
+docker compose exec api python -c "
+from api.trading.tasks import sync_historical_data
+print(sync_historical_data())
+"
+
+# Пересчитать уровни поддержки/сопротивления
+docker compose exec api python -c "
+from api.trading.tasks import recalculate_levels
+print(recalculate_levels())
+"
+```
+
+**Проверить логи Celery:**
+
+```bash
+# Логи worker (выполнение задач)
+docker compose logs celery --tail=50 -f
+
+# Логи scheduler (расписание)
+docker compose logs celery-beat --tail=50 -f
+```
+
+**Проверить результат:**
+
+```bash
+# Количество свечей
+curl -s "http://localhost:8017/api/v1/trading/symbols/" | jq
+
+# Уровни для EURUSD
+curl -s "http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD&is_active=true&limit=5" | jq
+```
+
+---
+
 ## 📁 Структура проекта
 
 ```
@@ -312,6 +360,54 @@ curl http://localhost:8017/api/v1/trading/symbols/
 ```javascript
 const ws = new WebSocket('ws://localhost:8017/ws/trading/EURUSD/');
 ws.onmessage = (e) => console.log(JSON.parse(e.data));
+```
+
+---
+
+## ⏰ Testing Celery Tasks
+
+Celery automatically runs tasks on schedule:
+
+| Task | Frequency | Description |
+|------|-----------|-------------|
+| `sync_historical_data` | Every hour | Load 50000 candles |
+| `recalculate_levels` | Every 5 min | Recalculate levels (±60 periods) |
+| `start_live_feed` | Every hour | Start live data feed |
+
+**Manual task execution (for testing):**
+
+```bash
+# Load 50000 mock candles for EURUSD and USDJPY
+docker compose exec api python -c "
+from api.trading.tasks import sync_historical_data
+print(sync_historical_data())
+"
+
+# Recalculate support/resistance levels
+docker compose exec api python -c "
+from api.trading.tasks import recalculate_levels
+print(recalculate_levels())
+"
+```
+
+**Check Celery logs:**
+
+```bash
+# Worker logs (task execution)
+docker compose logs celery --tail=50 -f
+
+# Scheduler logs (schedule)
+docker compose logs celery-beat --tail=50 -f
+```
+
+**Verify results:**
+
+```bash
+# Candle count
+curl -s "http://localhost:8017/api/v1/trading/symbols/" | jq
+
+# Levels for EURUSD
+curl -s "http://localhost:8017/api/v1/trading/levels/?symbol=EURUSD&is_active=true&limit=5" | jq
 ```
 
 ---
