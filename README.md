@@ -151,6 +151,8 @@ docs/
 | `CTRADER_ACCESS_TOKEN` | Access token ([см. гайд](docs/CTRADER_SETUP.md)) |
 | `CTRADER_ACCOUNT_ID` | Account ID ([см. гайд](docs/CTRADER_SETUP.md)) |
 
+> ⚠️ **Без cTrader credentials** система работает с mock данными (случайные свечи для разработки/тестирования). Для реальных данных заполни все `CTRADER_*` переменные по [гайду](docs/CTRADER_SETUP.md).
+
 ### Команды Make
 
 | Команда | Описание |
@@ -325,6 +327,8 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 | `CTRADER_CLIENT_SECRET` | cTrader OAuth secret ([see guide](docs/CTRADER_SETUP.md)) |
 | `CTRADER_ACCESS_TOKEN` | Access token ([see guide](docs/CTRADER_SETUP.md)) |
 | `CTRADER_ACCOUNT_ID` | Account ID ([see guide](docs/CTRADER_SETUP.md)) |
+
+> ⚠️ **Without cTrader credentials** the system uses mock data (random candles for dev/testing). For real data, fill all `CTRADER_*` variables per [guide](docs/CTRADER_SETUP.md).
 
 ### Make Commands
 
