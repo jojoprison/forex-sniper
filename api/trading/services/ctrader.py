@@ -209,7 +209,10 @@ class CTraderClient:
             },
         )
 
-        if not response or response.get("payloadType") != PAYLOAD_SYMBOLS_LIST_RES:
+        if (
+            not response
+            or response.get("payloadType") != PAYLOAD_SYMBOLS_LIST_RES
+        ):
             logger.error("ctrader_symbols_list_failed", response=response)
             return None
 
@@ -307,7 +310,10 @@ class CTraderClient:
             },
         )
 
-        if not response or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES:
+        if (
+            not response
+            or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES
+        ):
             logger.error("ctrader_trendbars_failed", response=response)
             return 0
 
@@ -446,8 +452,13 @@ class CTraderClient:
             },
         )
 
-        if not spots_response or spots_response.get("payloadType") != PAYLOAD_SUBSCRIBE_SPOTS_RES:
-            logger.error("ctrader_spots_subscribe_failed", response=spots_response)
+        if (
+            not spots_response
+            or spots_response.get("payloadType") != PAYLOAD_SUBSCRIBE_SPOTS_RES
+        ):
+            logger.error(
+                "ctrader_spots_subscribe_failed", response=spots_response
+            )
             return
 
         logger.info("ctrader_spots_subscribed", symbol=symbol)
@@ -462,15 +473,23 @@ class CTraderClient:
             },
         )
 
-        if not trendbar_response or trendbar_response.get("payloadType") != PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES:
-            logger.error("ctrader_trendbar_subscribe_failed", response=trendbar_response)
+        if (
+            not trendbar_response
+            or trendbar_response.get("payloadType")
+            != PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES
+        ):
+            logger.error(
+                "ctrader_trendbar_subscribe_failed", response=trendbar_response
+            )
             return
 
         logger.info("ctrader_live_subscribed", symbol=symbol)
 
         # Запускаем слушатель live событий
         self._running = True
-        self._listen_task = asyncio.create_task(self._listen_live_events(symbol))
+        self._listen_task = asyncio.create_task(
+            self._listen_live_events(symbol)
+        )
 
     async def _listen_live_events(self, symbol: str) -> None:
         """Слушать live события от cTrader."""
