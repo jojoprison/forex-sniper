@@ -82,6 +82,18 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура системы |
 | [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Гайд для frontend разработчика |
 
+### 🔐 Вход в админку
+
+Администратор создаётся **автоматически** при первом запуске из переменных `.env`:
+
+| Переменная | По умолчанию |
+|------------|--------------|
+| `DJANGO_ADMIN_USERNAME` | `admin` |
+| `DJANGO_ADMIN_PASSWORD` | `admin` |
+| `DJANGO_ADMIN_EMAIL` | `admin@admin.com` |
+
+> ⚠️ Измени пароль в `.env` перед деплоем на продакшн!
+
 ---
 
 ## 📮 Postman
@@ -255,6 +267,18 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 | <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Django admin panel |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
 | [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Frontend developer guide |
+
+### 🔐 Admin Login
+
+Admin user is created **automatically** on first run from `.env` variables:
+
+| Variable | Default |
+|----------|---------|
+| `DJANGO_ADMIN_USERNAME` | `admin` |
+| `DJANGO_ADMIN_PASSWORD` | `admin` |
+| `DJANGO_ADMIN_EMAIL` | `admin@admin.com` |
+
+> ⚠️ Change password in `.env` before production deploy!
 
 ---
 
