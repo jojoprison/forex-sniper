@@ -691,29 +691,6 @@ BREAKOUT_CONTINUATION = 30  # 30 минут после пробоя
 
 ---
 
-## Чеклист готовности
-
-### Тестовое задание — всё реализовано ✅
-
-| Требование | Статус | Где реализовано |
-|------------|--------|-----------------|
-| cTrader API (EURUSD, USDJPY) | ✅ | `api/trading/services/ctrader.py` |
-| OHLCV данные, 1 минута | ✅ | `api/trading/models.py` (Candle) |
-| 50 000 периодов | ✅ | `api/trading/tasks.py` (sync_historical_data) |
-| Уровни ±60 периодов | ✅ | `api/trading/services/levels.py` |
-| Пробой + 30 минут | ✅ | `api/trading/services/levels.py` |
-| HTTP API (historical) | ✅ | `api/trading/views.py` |
-| WebSocket (live) | ✅ | `api/trading/consumers.py` |
-| Документация для frontend | ✅ | `docs/FRONTEND_API.md` |
-
-### Что нужно для production
-
-1. **Заполнить cTrader credentials** в `.env` (см. `docs/CTRADER_SETUP.md`)
-2. **Настроить домен** и SSL сертификат
-3. **Увеличить лимиты** в `api/config/rest.py` если нужно
-
----
-
 ## Документация
 
 | Файл | Описание |

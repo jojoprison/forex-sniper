@@ -1,4 +1,4 @@
-# API Documentation for Frontend Developers
+# Документация API для Frontend разработчиков
 
 ## Обзор
 
@@ -25,13 +25,13 @@ Backend предоставляет два способа получения да
 
 ## REST API
 
-### Документация
+### Интерактивная документация
 
 - **Swagger UI**: `http://localhost:8017/docs/`
 - **ReDoc**: `http://localhost:8017/redoc/`
 - **OpenAPI Schema**: `http://localhost:8017/api/v1/schema/`
 
-### Endpoints
+### Эндпоинты
 
 #### 1. Получить список свечей
 
@@ -223,7 +223,7 @@ DELETE /api/v1/trading/health/cleanup/?symbol=EURUSD
 
 ## WebSocket API
 
-### Подключение
+### Как подключиться
 
 ```
 ws://localhost:8017/ws/trading/{symbol}/
@@ -236,9 +236,9 @@ ws://localhost:8017/ws/trading/EURUSD/
 
 ---
 
-### Типы сообщений
+### Типы сообщений от сервера
 
-#### 1. Snapshot (при подключении)
+#### 1. Snapshot (сразу при подключении)
 
 При подключении клиент автоматически получает snapshot последних данных:
 
@@ -274,7 +274,7 @@ ws://localhost:8017/ws/trading/EURUSD/
 
 ---
 
-#### 2. Candle Update (новая свеча)
+#### 2. Candle (новая свеча)
 
 ```json
 {
@@ -294,7 +294,7 @@ ws://localhost:8017/ws/trading/EURUSD/
 
 ---
 
-#### 3. Level Update (изменение уровня)
+#### 3. Level (изменение уровня)
 
 ```json
 {
@@ -528,9 +528,11 @@ class TradingWebSocket {
 
 ---
 
-## Postman Collection
+## Postman
 
-Импортируйте коллекцию для тестирования:
+Импортируй коллекцию: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
+
+Или вручную:
 
 ```json
 {
