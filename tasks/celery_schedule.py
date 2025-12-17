@@ -37,4 +37,18 @@ beat_schedule: dict[str, dict] = {
         "schedule": crontab(hour=3, minute=0),
         "options": {"queue": "trading"},
     },
+    # Trading: start live feed for EURUSD at startup and every hour (in case of restart)
+    "start-live-feed-eurusd": {
+        "task": "api.trading.tasks.start_live_feed",
+        "schedule": crontab(minute=1),
+        "args": ["EURUSD"],
+        "options": {"queue": "trading"},
+    },
+    # Trading: start live feed for USDJPY at startup and every hour (in case of restart)
+    "start-live-feed-usdjpy": {
+        "task": "api.trading.tasks.start_live_feed",
+        "schedule": crontab(minute=1),
+        "args": ["USDJPY"],
+        "options": {"queue": "trading"},
+    },
 }
