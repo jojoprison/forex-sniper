@@ -25,18 +25,17 @@ Backend для получения OHLCV данных из cTrader Open API, по
 
 ## 🚀 Быстрый старт
 
-### 1. Клонировать и настроить
+### 1. Настроить окружение
 
 ```bash
-git clone <repo>
-cd forex-sniper
 cp .env.example .env
+# Отредактировать .env при необходимости
 ```
 
 ### 2. Запустить Docker
 
 ```bash
-make dupb    # Dev режим с hot-reload
+make upb    # Запуск с пересборкой образов
 ```
 
 ### 3. Создать тестовые данные
@@ -77,27 +76,22 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 
 | Ссылка | Описание |
 |--------|----------|
-| [Swagger UI](http://localhost:8017/docs/) | Интерактивная документация API |
-| [ReDoc](http://localhost:8017/redoc/) | Альтернативная документация |
-| [Admin](http://localhost:8017/admin/) | Django админка (на русском) |
+| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Интерактивная документация API |
+| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Альтернативная документация |
+| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Django админка (на русском) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Архитектура системы |
 | [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Гайд для frontend разработчика |
-| [docs/CTRADER_SETUP.md](docs/CTRADER_SETUP.md) | Настройка cTrader API |
 
 ---
 
 ## 📮 Postman
 
-Импортируй коллекцию для тестирования:
+Импортируй коллекцию для тестирования API:
 
-```bash
-docs/postman_collection.json
-```
-
-Или вручную:
-1. Открыть Postman → Import
-2. Выбрать файл `docs/postman_collection.json`
-3. Переменная `base_url` уже настроена на `http://localhost:8017`
+1. Скачай коллекцию: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
+2. Открой Postman → Import → вставь ссылку или выбери файл
+3. Переменная `base_url` по умолчанию `http://localhost:8017`
+4. Чтобы изменить URL: Edit Collection → Variables → `base_url`
 
 ---
 
@@ -153,7 +147,6 @@ api/
 docs/
 ├── ARCHITECTURE.md        # Архитектура
 ├── FRONTEND_API.md        # API для frontend
-├── CTRADER_SETUP.md       # Настройка cTrader
 └── postman_collection.json # Postman коллекция
 ```
 
@@ -175,24 +168,13 @@ docs/
 
 | Команда | Описание |
 |---------|----------|
-| `make dupb` | Запуск dev режима |
-| `make ddown` | Остановка контейнеров |
+| `make up` | Запуск контейнеров |
+| `make upb` | Запуск с пересборкой |
+| `make down` | Остановка контейнеров |
 | `make test` | Запуск тестов |
 | `make smoke` | Smoke тесты |
 | `make admin` | Создать администратора |
 | `make logs` | Просмотр логов |
-
----
-
-## 🔄 Алгоритм уровней
-
-**Resistance (сопротивление):**
-- Максимум свечи выше всех свечей ±60 периодов
-- После пробоя активен ещё 30 минут
-
-**Support (поддержка):**
-- Минимум свечи ниже всех свечей ±60 периодов
-- После пробоя активен ещё 30 минут
 
 ---
 
@@ -217,18 +199,17 @@ Backend for fetching OHLCV data from cTrader Open API, building support/resistan
 
 ## 🚀 Quick Start
 
-### 1. Clone and configure
+### 1. Configure environment
 
 ```bash
-git clone <repo>
-cd forex-sniper
 cp .env.example .env
+# Edit .env if needed
 ```
 
 ### 2. Start Docker
 
 ```bash
-make dupb    # Dev mode with hot-reload
+make upb    # Start with image rebuild
 ```
 
 ### 3. Create test data
@@ -269,22 +250,22 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 
 | Link | Description |
 |------|-------------|
-| [Swagger UI](http://localhost:8017/docs/) | Interactive API docs |
-| [ReDoc](http://localhost:8017/redoc/) | Alternative docs |
-| [Admin](http://localhost:8017/admin/) | Django admin panel |
+| <a href="http://localhost:8017/docs/" target="_blank">Swagger UI</a> | Interactive API docs |
+| <a href="http://localhost:8017/redoc/" target="_blank">ReDoc</a> | Alternative docs |
+| <a href="http://localhost:8017/admin/" target="_blank">Admin</a> | Django admin panel |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture |
 | [docs/FRONTEND_API.md](docs/FRONTEND_API.md) | Frontend developer guide |
-| [docs/CTRADER_SETUP.md](docs/CTRADER_SETUP.md) | cTrader API setup |
 
 ---
 
 ## 📮 Postman
 
-Import collection for testing:
+Import collection for API testing:
 
-```bash
-docs/postman_collection.json
-```
+1. Download: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
+2. Open Postman → Import → paste link or select file
+3. Variable `base_url` defaults to `http://localhost:8017`
+4. To change URL: Edit Collection → Variables → `base_url`
 
 ---
 
@@ -307,6 +288,12 @@ docs/postman_collection.json
 ws://localhost:8017/ws/trading/{symbol}/
 ```
 
+**Messages:**
+- `snapshot` — on connect (candles + levels)
+- `candle` — new candle
+- `level` — created/broken/deactivated level
+- `pong` — response to ping
+
 ---
 
 ## 🧪 Testing
@@ -318,12 +305,14 @@ make smoke   # Smoke tests with real requests (21 tests)
 
 ---
 
-## 🔄 Level Algorithm
+## ⚙️ Make Commands
 
-**Resistance:**
-- Candle high exceeds all candles ±60 periods
-- Active for 30 minutes after breakout
-
-**Support:**
-- Candle low below all candles ±60 periods
-- Active for 30 minutes after breakout
+| Command | Description |
+|---------|-------------|
+| `make up` | Start containers |
+| `make upb` | Start with rebuild |
+| `make down` | Stop containers |
+| `make test` | Run tests |
+| `make smoke` | Smoke tests |
+| `make admin` | Create admin user |
+| `make logs` | View logs |
