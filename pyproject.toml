@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "forex-sniper"
 version = "0.1.0"
@@ -52,6 +56,9 @@ dev = [
     "ruff==0.14.7",
     "ruff-lsp==0.0.62",
 ]
+
+[tool.hatch.build.targets.wheel]
+packages = []
 
 [tool.black]
 line-length = 80
