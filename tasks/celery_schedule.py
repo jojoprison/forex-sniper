@@ -18,13 +18,23 @@ beat_schedule: dict[str, dict] = {
     "sync-llm-config-every-10-min": {
         "task": "api.ai.tasks.sync_llm_config_with_cache",
         "schedule": crontab(minute="*/10"),
-        # "options": {"queue": "ai"},  # uncomment to route to a specific queue
     },
-    # Example of fixed-interval schedule (every 5 minutes)
-    # Отключено, так как примерная таска api.core.tasks.example_interval
-    # не реализована и вызывает ошибки у воркера.
-    # "example-interval-task": {
-    #     "task": "api.core.tasks.example_interval",
-    #     "schedule": schedule(run_every=timedelta(minutes=5)),
-    # },
+    # Trading: sync historical data every hour
+    "sync-historical-every-hour": {
+        "task": "api.trading.tasks.sync_historical_data",
+        "schedule": crontab(minute=0),
+        "options": {"queue": "trading"},
+    },
+    # Trading: recalculate levels every 5 minutes
+    "recalculate-levels-every-5-min": {
+        "task": "api.trading.tasks.recalculate_levels",
+        "schedule": crontab(minute="*/5"),
+        "options": {"queue": "trading"},
+    },
+    # Trading: cleanup old events daily at 3 AM
+    "cleanup-events-daily": {
+        "task": "api.trading.tasks.cleanup_old_events",
+        "schedule": crontab(hour=3, minute=0),
+        "options": {"queue": "trading"},
+    },
 }
