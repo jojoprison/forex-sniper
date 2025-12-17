@@ -194,6 +194,65 @@ class CTraderClient:
         logger.error("ctrader_account_auth_failed", response=response)
         return False
 
+    async def _get_symbol_id(self, symbol: str) -> int | None:
+        """Получить ID символа по имени."""
+        if symbol in self._symbol_ids:
+            return self._symbol_ids[symbol]
+
+        # Запрашиваем список символов
+        response = await self._send(
+            PAYLOAD_SYMBOLS_LIST_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "includeArchivedSymbols": False,
+            },
+        )
+
+        if not response or response.get("payloadType") != PAYLOAD_SYMBOLS_LIST_RES:
+            logger.error("ctrader_symbols_list_failed", response=response)
+            return None
+
+        # Ищем нужный символ
+        symbols = response.get("payload", {}).get("symbol", [])
+        for sym in symbols:
+            if sym.get("symbolName") == symbol:
+                self._symbol_ids[symbol] = sym.get("symbolId")
+                return self._symbol_ids[symbol]
+
+        logger.warning("ctrader_symbol_not_found", symbol=symbol)
+        return None
+
+    def _transform_trendbar(
+        self,
+        trendbar: dict,
+        symbol: str,
+    ) -> dict[str, Any]:
+        """Преобразовать trendbar в формат свечи."""
+        # Время в минутах UTC → datetime
+        timestamp_minutes = trendbar.get("utcTimestampInMinutes", 0)
+        open_time = datetime.fromtimestamp(timestamp_minutes * 60, tz=UTC)
+
+        # Цены хранятся в относительном формате
+        low = trendbar.get("low", 0)
+        delta_open = trendbar.get("deltaOpen", 0)
+        delta_high = trendbar.get("deltaHigh", 0)
+        delta_close = trendbar.get("deltaClose", 0)
+
+        low_price = Decimal(str(low)) / Decimal("100000")
+        open_price = Decimal(str(low + delta_open)) / Decimal("100000")
+        high_price = Decimal(str(low + delta_high)) / Decimal("100000")
+        close_price = Decimal(str(low + delta_close)) / Decimal("100000")
+
+        return {
+            "symbol": symbol,
+            "timestamp": open_time,
+            "open": open_price,
+            "high": high_price,
+            "low": low_price,
+            "close": close_price,
+            "volume": trendbar.get("volume", 0),
+        }
+
     async def fetch_historical_candles(
         self,
         symbol: str,
@@ -201,12 +260,6 @@ class CTraderClient:
         timeframe: str = "M1",
     ) -> int:
         """Получить исторические свечи.
-
-        При наличии credentials данные загружаются автоматически
-        ctrader_worker сервисом и публикуются в Redis.
-        CTraderRedisConsumer слушает Redis и сохраняет данные в БД.
-
-        Без credentials генерируются mock данные.
 
         Args:
             symbol: Символ валютной пары (EURUSD, USDJPY)
@@ -228,16 +281,60 @@ class CTraderClient:
         if not self._use_real_data:
             return await self._generate_mock_historical_data(symbol, limit)
 
-        # При реальных данных ctrader_worker автоматически загружает историю
-        # и публикует в Redis. CTraderRedisConsumer обрабатывает и сохраняет.
-        logger.info(
-            "ctrader_historical_from_worker",
-            symbol=symbol,
-            message="Historical data is loaded by ctrader_worker service",
+        # Реальные данные через JSON WebSocket
+        if not self._authenticated:
+            await self.connect()
+
+        symbol_id = await self._get_symbol_id(symbol)
+        if not symbol_id:
+            logger.error("ctrader_symbol_id_not_found", symbol=symbol)
+            return 0
+
+        # cTrader ограничивает M1 данные 21 днями за запрос
+        now = datetime.now(tz=UTC)
+        max_days = 21  # Максимум для M1
+        from_time = now - timedelta(days=max_days)
+
+        response = await self._send(
+            PAYLOAD_GET_TRENDBARS_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": symbol_id,
+                "period": PERIOD_M1,
+                "fromTimestamp": int(from_time.timestamp() * 1000),
+                "toTimestamp": int(now.timestamp() * 1000),
+            },
         )
 
-        # Возвращаем 0 - данные придут асинхронно через Redis
-        return 0
+        if not response or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES:
+            logger.error("ctrader_trendbars_failed", response=response)
+            return 0
+
+        trendbars = response.get("payload", {}).get("trendbar", [])
+        count = 0
+
+        from api.trading.services.candles import CandleService
+
+        for trendbar in trendbars:
+            candle = self._transform_trendbar(trendbar, symbol)
+            await CandleService.save_candle(
+                symbol=candle["symbol"],
+                timestamp=candle["timestamp"].isoformat(),
+                open_price=candle["open"],
+                high=candle["high"],
+                low=candle["low"],
+                close=candle["close"],
+                volume=candle["volume"],
+            )
+            count += 1
+
+        logger.info(
+            "ctrader_historical_loaded",
+            symbol=symbol,
+            count=count,
+        )
+
+        return count
 
     async def _generate_mock_historical_data(
         self,
@@ -315,11 +412,6 @@ class CTraderClient:
     async def subscribe_live(self, symbol: str) -> None:
         """Подписаться на live данные.
 
-        При наличии credentials live данные приходят автоматически
-        от ctrader_worker через Redis Pub/Sub.
-
-        Без credentials запускается симуляция.
-
         Args:
             symbol: Символ валютной пары
 
@@ -334,13 +426,50 @@ class CTraderClient:
             await self._simulate_live_feed(symbol)
             return
 
-        # При реальных данных ctrader_worker уже подписан на live данные
-        # и публикует их в Redis. CTraderRedisConsumer обрабатывает их.
-        logger.info(
-            "ctrader_live_from_worker",
-            symbol=symbol,
-            message="Live data comes from ctrader_worker via Redis",
+        # Реальные данные через JSON WebSocket
+        if not self._authenticated:
+            await self.connect()
+
+        symbol_id = await self._get_symbol_id(symbol)
+        if not symbol_id:
+            logger.error("ctrader_symbol_id_not_found", symbol=symbol)
+            return
+
+        # Сначала подписываемся на spots (обязательно перед trendbars)
+        spots_response = await self._send(
+            PAYLOAD_SUBSCRIBE_SPOTS_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": [symbol_id],
+                "subscribeToSpotTimestamp": True,
+            },
         )
+
+        if not spots_response or spots_response.get("payloadType") != PAYLOAD_SUBSCRIBE_SPOTS_RES:
+            logger.error("ctrader_spots_subscribe_failed", response=spots_response)
+            return
+
+        logger.info("ctrader_spots_subscribed", symbol=symbol)
+
+        # Подписываемся на live trendbars
+        trendbar_response = await self._send(
+            PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": symbol_id,
+                "period": PERIOD_M1,
+            },
+        )
+
+        if not trendbar_response or trendbar_response.get("payloadType") != PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES:
+            logger.error("ctrader_trendbar_subscribe_failed", response=trendbar_response)
+            return
+
+        logger.info("ctrader_live_subscribed", symbol=symbol)
+
+        # Запускаем слушатель live событий
+        self._running = True
+        asyncio.create_task(self._listen_live_events(symbol))
 
     async def _simulate_live_feed(self, symbol: str) -> None:
         """Симуляция live feed для демонстрации."""
