@@ -49,6 +49,7 @@ urlpatterns = [
     path("", lambda _request: redirect("docs/"), name="home"),
     path("admin/", admin.site.urls),
     path("", include("api.user.urls")),
+    path("api/v1/trading/", include("api.trading.urls")),
 ]
 
 if USE_SILK:
