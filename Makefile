@@ -31,10 +31,10 @@ run-bot-prod:
 	python -m bot
 
 run-celery-local:
-	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES celery -A tasks.app worker -Q default,ai -n worker@%h --loglevel=DEBUG
+	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES celery -A tasks.app worker -Q default,ai,trading -n worker@%h --loglevel=DEBUG
 
 run-celery-prod:
-	celery -A tasks.app worker -Q default,ai -n worker@%h --loglevel=INFO
+	celery -A tasks.app worker -Q default,ai,trading -n worker@%h --loglevel=INFO
 
 run-celery-trading-local:
 	OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES celery -A tasks.app worker -Q trading -n trading@%h --loglevel=DEBUG
