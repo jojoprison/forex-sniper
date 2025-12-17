@@ -51,7 +51,7 @@ async def notify_admins(
     if standalone:
         bot = _get_standalone_bot()
 
-    assert bot is not None  # for mypy
+    assert bot is not None  # for mypy  # noqa: S101
     try:
         for admin_id in admin_ids:
             try:

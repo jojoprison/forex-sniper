@@ -19,8 +19,9 @@ class TestGetStandaloneBot:
     @patch("bot.utils.notifications.TELEGRAM_BOT_TOKEN", "123456789:ABCdefGHIjklMNOpqrsTUVwxyz")
     def test_creates_bot_with_token(self) -> None:
         """Bot is created with correct token."""
+        test_token = "123456789:ABCdefGHIjklMNOpqrsTUVwxyz"  # noqa: S105
         bot = _get_standalone_bot()
-        assert bot.token == "123456789:ABCdefGHIjklMNOpqrsTUVwxyz"
+        assert bot.token == test_token
 
 
 class TestNotifyAdmins:
@@ -30,7 +31,7 @@ class TestNotifyAdmins:
     @patch("bot.utils.notifications.get_admin_ids", return_value=[])
     async def test_no_admins_logs_warning(
         self,
-        mock_get_admin_ids: MagicMock,
+        _mock_get_admin_ids: MagicMock,  # noqa: ARG002
     ) -> None:
         """When no admin IDs configured, warning is logged."""
         with patch("bot.utils.notifications.logger") as mock_logger:
@@ -43,7 +44,7 @@ class TestNotifyAdmins:
     async def test_sends_to_all_admins(
         self,
         mock_get_bot: MagicMock,
-        mock_get_admin_ids: MagicMock,
+        _mock_get_admin_ids: MagicMock,  # noqa: ARG002
     ) -> None:
         """Message is sent to all admin IDs."""
         mock_bot = AsyncMock()
@@ -53,7 +54,8 @@ class TestNotifyAdmins:
 
         await notify_admins("test message")
 
-        assert mock_bot.send_message.call_count == 2
+        expected_call_count = 2
+        assert mock_bot.send_message.call_count == expected_call_count
         mock_bot.send_message.assert_any_call(chat_id=123, text="test message")
         mock_bot.send_message.assert_any_call(chat_id=456, text="test message")
         mock_bot.session.close.assert_called_once()
@@ -62,7 +64,7 @@ class TestNotifyAdmins:
     @patch("bot.utils.notifications.get_admin_ids", return_value=[123])
     async def test_uses_provided_bot(
         self,
-        mock_get_admin_ids: MagicMock,
+        _mock_get_admin_ids: MagicMock,  # noqa: ARG002
     ) -> None:
         """When bot is provided, uses it instead of creating standalone."""
         mock_bot = AsyncMock()
@@ -81,7 +83,7 @@ class TestNotifyAdminsSync:
     def test_sync_context_uses_asyncio_run(
         self,
         mock_run: MagicMock,
-        mock_get_loop: MagicMock,
+        _mock_get_loop: MagicMock,  # noqa: ARG002
     ) -> None:
         """In sync context, asyncio.run is used."""
         notify_admins_sync("test message")
