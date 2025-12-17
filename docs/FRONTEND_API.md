@@ -530,7 +530,7 @@ class TradingWebSocket {
 
 ## Postman
 
-Импортируй коллекцию: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
+Импортируй коллекцию: **[postman_collection.json](postman_collection.json)** (в этой же папке `docs/`)
 
 Или вручную:
 

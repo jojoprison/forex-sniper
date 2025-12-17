@@ -40,8 +40,8 @@ make smoke
 
 Импортируй коллекцию для тестирования API:
 
-1. Скачай: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
-2. Postman → Import → вставь ссылку или выбери файл
+1. Открой файл: **[docs/postman_collection.json](docs/postman_collection.json)**
+2. Postman → Import → выбери файл
 3. Переменная `base_url` по умолчанию `http://localhost:8017`
 4. Изменить URL: Edit Collection → Variables → `base_url`
 
@@ -201,8 +201,8 @@ make smoke
 
 Import collection for API testing:
 
-1. Download: **[postman_collection.json](https://raw.githubusercontent.com/jojoprison/forex-sniper/main/docs/postman_collection.json)**
-2. Postman → Import → paste link or select file
+1. Open file: **[docs/postman_collection.json](docs/postman_collection.json)**
+2. Postman → Import → select file
 3. Variable `base_url` defaults to `http://localhost:8017`
 4. Change URL: Edit Collection → Variables → `base_url`
 
