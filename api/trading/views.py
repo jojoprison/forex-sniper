@@ -212,7 +212,7 @@ class HealthViewSet(GenericViewSet):
                 price=base + price_offset,
                 defaults={
                     "formed_at": now - timedelta(hours=1),
-                    "touch_count": 3,
+                    "is_active": True,
                 },
             )
             if created:
