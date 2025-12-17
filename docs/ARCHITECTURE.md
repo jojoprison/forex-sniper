@@ -543,6 +543,177 @@ api/
 
 ---
 
+## Масштабирование и расширение
+
+### Как добавить новый символ (валютную пару)
+
+1. **Добавить в cTrader client:**
+   ```python
+   # api/trading/services/ctrader.py
+   SYMBOLS = ["EURUSD", "USDJPY", "GBPUSD"]  # добавить сюда
+   ```
+
+2. **Celery автоматически начнёт загружать данные** для нового символа
+
+3. **Frontend может подключиться** к новому WebSocket:
+   ```javascript
+   const ws = new WebSocket('ws://host/ws/trading/GBPUSD/');
+   ```
+
+---
+
+### Как изменить параметры алгоритма уровней
+
+```python
+# api/trading/services/levels.py
+
+LOOKBACK_PERIODS = 60      # ±60 свечей для поиска экстремума
+BREAKOUT_CONTINUATION = 30  # 30 минут после пробоя
+```
+
+Изменить эти константы → перезапустить Docker → новые уровни будут строиться по новым правилам.
+
+---
+
+### Как добавить новый тип события
+
+1. **Создать событие:**
+   ```python
+   # api/trading/events/types.py
+   class MyNewEvent(BaseEvent):
+       source: str = "my_service"
+       custom_field: str
+   ```
+
+2. **Опубликовать:**
+   ```python
+   # в любом месте кода
+   from api.trading.events.publisher import EventPublisher
+   
+   publisher = EventPublisher()
+   await publisher.publish(MyNewEvent(custom_field="value"))
+   ```
+
+3. **Обработать в WebSocket:**
+   ```python
+   # api/trading/consumers.py — добавить в handle_event()
+   ```
+
+---
+
+### Как добавить новый REST endpoint
+
+1. **Создать ViewSet:**
+   ```python
+   # api/trading/views.py
+   class MyViewSet(GenericViewSet):
+       @action(detail=False, methods=["get"])
+       def my_action(self, request):
+           return Response({"data": "value"})
+   ```
+
+2. **Зарегистрировать в urls:**
+   ```python
+   # api/trading/urls.py
+   router.register("my-endpoint", MyViewSet, basename="my-endpoint")
+   ```
+
+---
+
+### Как добавить новую Celery задачу
+
+1. **Создать task:**
+   ```python
+   # api/trading/tasks.py
+   @shared_task(bind=True, queue="trading")
+   def my_task(self):
+       # логика
+       pass
+   ```
+
+2. **Добавить в расписание:**
+   ```python
+   # tasks/celery_schedule.py
+   beat_schedule["my-task"] = {
+       "task": "api.trading.tasks.my_task",
+       "schedule": crontab(minute="*/5"),  # каждые 5 минут
+   }
+   ```
+
+---
+
+### Как добавить новую модель
+
+1. **Создать модель:**
+   ```python
+   # api/trading/models.py
+   class MyModel(models.Model):
+       name = models.CharField(max_length=100)
+       # ...
+   ```
+
+2. **Создать миграцию:**
+   ```bash
+   docker compose exec api python manage.py makemigrations
+   docker compose exec api python manage.py migrate
+   ```
+
+3. **Зарегистрировать в admin:**
+   ```python
+   # api/trading/admin.py
+   @admin.register(MyModel)
+   class MyModelAdmin(admin.ModelAdmin):
+       list_display = ["name"]
+   ```
+
+---
+
+### Горизонтальное масштабирование
+
+| Компонент | Как масштабировать |
+|-----------|-------------------|
+| **API** | Запустить несколько контейнеров за load balancer |
+| **WebSocket** | Все инстансы подключены к Redis Pub/Sub — данные синхронизируются автоматически |
+| **Celery** | Запустить несколько workers с разными очередями |
+| **PostgreSQL** | Read replicas для тяжёлых запросов |
+| **Redis** | Redis Cluster для высокой доступности |
+
+---
+
+### Что удалить если не нужно
+
+| Если не нужно | Что удалить |
+|---------------|-------------|
+| **Уровни поддержки/сопротивления** | Убрать вызов `LevelService` из `candles.py` |
+| **WebSocket** | Убрать `channels` из `INSTALLED_APPS`, удалить `consumers.py` |
+| **Celery tasks** | Закомментировать в `celery_schedule.py` |
+| **Какой-то символ** | Убрать из `SYMBOLS` в `ctrader.py` |
+
+---
+
+## Чеклист готовности
+
+### Тестовое задание — всё реализовано ✅
+
+| Требование | Статус | Где реализовано |
+|------------|--------|-----------------|
+| cTrader API (EURUSD, USDJPY) | ✅ | `api/trading/services/ctrader.py` |
+| OHLCV данные, 1 минута | ✅ | `api/trading/models.py` (Candle) |
+| 50 000 периодов | ✅ | `api/trading/tasks.py` (sync_historical_data) |
+| Уровни ±60 периодов | ✅ | `api/trading/services/levels.py` |
+| Пробой + 30 минут | ✅ | `api/trading/services/levels.py` |
+| HTTP API (historical) | ✅ | `api/trading/views.py` |
+| WebSocket (live) | ✅ | `api/trading/consumers.py` |
+| Документация для frontend | ✅ | `docs/FRONTEND_API.md` |
+
+### Что нужно для production
+
+1. **Заполнить cTrader credentials** в `.env` (см. `docs/CTRADER_SETUP.md`)
+2. **Настроить домен** и SSL сертификат
+3. **Увеличить лимиты** в `api/config/rest.py` если нужно
+
+---
+
 ## Документация
 
 | Файл | Описание |
@@ -552,3 +723,4 @@ api/
 | `docs/ARCHITECTURE.md` | Этот файл |
 | `/docs/` (URL) | Swagger UI |
 | `/redoc/` (URL) | ReDoc |
+| `/admin/` (URL) | Django Admin (русский интерфейс) |
