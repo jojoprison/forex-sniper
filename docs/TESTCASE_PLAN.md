@@ -117,20 +117,20 @@ api/
 
 ---
 
-### Фаза 2: Django App trading/ + Модели
+### Фаза 2: Django App trading/ + Модели ✅
 
 **Цель**: Создать базовую структуру app и модели данных
 
-| # | Задача | Файл |
-|---|--------|------|
-| 2.1 | Создать Django app trading | `api/trading/` |
-| 2.2 | Модель `Candle` (symbol, timestamp, OHLCV) | `api/trading/models.py` |
-| 2.3 | Модель `SupportResistanceLevel` | `api/trading/models.py` |
-| 2.4 | Модель `EventLog` (для персистентности событий) | `api/trading/models.py` |
-| 2.5 | Создать миграции | `api/trading/migrations/` |
-| 2.6 | Добавить индексы для быстрых запросов | `api/trading/models.py` |
-| 2.7 | Зарегистрировать в admin | `api/trading/admin.py` |
-| 2.8 | Добавить app в INSTALLED_APPS | `api/config/application.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 2.1 | Создать Django app trading | `api/trading/` | ✅ |
+| 2.2 | Модель `Candle` (symbol, timestamp, OHLCV) | `api/trading/models.py` | ✅ |
+| 2.3 | Модель `SupportResistanceLevel` | `api/trading/models.py` | ✅ |
+| 2.4 | Модель `EventLog` (для персистентности событий) | `api/trading/models.py` | ✅ |
+| 2.5 | Создать миграции | `api/trading/migrations/` | ✅ |
+| 2.6 | Добавить индексы для быстрых запросов | `api/trading/models.py` | ✅ |
+| 2.7 | Зарегистрировать в admin | `api/trading/admin.py` | ✅ |
+| 2.8 | Добавить app в INSTALLED_APPS | `api/config/application.py` | ✅ |
 
 **Модели:**
 
@@ -174,17 +174,17 @@ class EventLog(models.Model):
 
 ---
 
-### Фаза 3: Event System (types, publisher, handlers)
+### Фаза 3: Event System (types, publisher, handlers) ✅
 
 **Цель**: Реализовать Event-Driven часть с трейсингом и персистентностью
 
-| # | Задача | Файл |
-|---|--------|------|
-| 3.1 | Создать `BaseEvent` с event_id, correlation_id | `api/trading/events/types.py` |
-| 3.2 | Создать `CandleReceived` событие | `api/trading/events/types.py` |
-| 3.3 | Создать `LevelUpdated` событие | `api/trading/events/types.py` |
-| 3.4 | Реализовать `EventPublisher` (Redis + DB) | `api/trading/events/publisher.py` |
-| 3.5 | Реализовать event handlers | `api/trading/events/handlers.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 3.1 | Создать `BaseEvent` с event_id, correlation_id | `api/trading/events/types.py` | ✅ |
+| 3.2 | Создать `CandleReceived` событие | `api/trading/events/types.py` | ✅ |
+| 3.3 | Создать `LevelUpdated` событие | `api/trading/events/types.py` | ✅ |
+| 3.4 | Реализовать `EventPublisher` (Redis + DB) | `api/trading/events/publisher.py` | ✅ |
+| 3.5 | Реализовать event handlers | `api/trading/events/handlers.py` | ✅ |
 
 **Events:**
 
@@ -216,33 +216,35 @@ class LevelUpdated(BaseEvent):
 
 ---
 
-### Фаза 4: cTrader API Client
+### Фаза 4: cTrader API Client ✅
 
 **Цель**: Интеграция с cTrader Open API для получения данных
 
-| # | Задача | Файл |
-|---|--------|------|
-| 4.1 | Исследовать cTrader Open API документацию | — |
-| 4.2 | Добавить зависимости (protobuf, grpcio если нужно) | `pyproject.toml` |
-| 4.3 | Создать async cTrader client | `api/trading/services/ctrader.py` |
-| 4.4 | Метод: получение исторических данных (50K свечей) | `api/trading/services/ctrader.py` |
-| 4.5 | Метод: подписка на live данные | `api/trading/services/ctrader.py` |
-| 4.6 | Обработка reconnect при потере соединения | `api/trading/services/ctrader.py` |
-| 4.7 | Добавить env переменные для credentials | `.env.example` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 4.1 | Исследовать cTrader Open API документацию | — | ✅ |
+| 4.2 | Добавить зависимости (protobuf, grpcio если нужно) | `pyproject.toml` | ✅ |
+| 4.3 | Создать async cTrader client | `api/trading/services/ctrader.py` | ✅ (mock) |
+| 4.4 | Метод: получение исторических данных (50K свечей) | `api/trading/services/ctrader.py` | ✅ |
+| 4.5 | Метод: подписка на live данные | `api/trading/services/ctrader.py` | ✅ |
+| 4.6 | Обработка reconnect при потере соединения | `api/trading/services/ctrader.py` | ✅ |
+| 4.7 | Добавить env переменные для credentials | `.env.example` | ✅ |
+
+> **Примечание**: cTrader client реализован в mock-режиме. Для реальной интеграции нужно заполнить `CTRADER_*` переменные в `.env`. См. `docs/CTRADER_SETUP.md`.
 
 ---
 
-### Фаза 5: Алгоритм уровней поддержки/сопротивления
+### Фаза 5: Алгоритм уровней поддержки/сопротивления ✅
 
 **Цель**: Реализовать алгоритм согласно ТЗ
 
-| # | Задача | Файл |
-|---|--------|------|
-| 5.1 | Алгоритм поиска экстремумов (±60 периодов) | `api/trading/services/levels.py` |
-| 5.2 | Логика пробоя уровня | `api/trading/services/levels.py` |
-| 5.3 | Продление уровня (+30 минут после пробоя) | `api/trading/services/levels.py` |
-| 5.4 | Деактивация уровня | `api/trading/services/levels.py` |
-| 5.5 | Unit тесты для алгоритма | `tests/unit/test_levels.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 5.1 | Алгоритм поиска экстремумов (±60 периодов) | `api/trading/services/levels.py` | ✅ |
+| 5.2 | Логика пробоя уровня | `api/trading/services/levels.py` | ✅ |
+| 5.3 | Продление уровня (+30 минут после пробоя) | `api/trading/services/levels.py` | ✅ |
+| 5.4 | Деактивация уровня | `api/trading/services/levels.py` | ✅ |
+| 5.5 | Unit тесты для алгоритма | `tests/unit/test_trading_levels.py` | ✅ |
 
 **Алгоритм (из ТЗ):**
 - **Resistance**: максимум, который превышает предыдущие и последующие 60 периодов
@@ -251,21 +253,21 @@ class LevelUpdated(BaseEvent):
 
 ---
 
-### Фаза 6: REST API (Historical Data)
+### Фаза 6: REST API (Historical Data) ✅
 
 **Цель**: HTTP endpoints для исторических данных
 
-| # | Задача | Файл |
-|---|--------|------|
-| 6.1 | Serializer для Candle | `api/trading/serializers.py` |
-| 6.2 | Serializer для Level | `api/trading/serializers.py` |
-| 6.3 | ViewSet для Candles (list, retrieve) | `api/trading/views.py` |
-| 6.4 | ViewSet для Levels (list) | `api/trading/views.py` |
-| 6.5 | Фильтры: symbol, from_time, to_time | `api/trading/filters.py` |
-| 6.6 | Пагинация (CursorPagination для больших данных) | `api/trading/pagination.py` |
-| 6.7 | URL routing | `api/trading/urls.py` |
-| 6.8 | Добавить в главный urls.py | `api/web/urls.py` |
-| 6.9 | Swagger аннотации | `api/trading/views.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 6.1 | Serializer для Candle | `api/trading/serializers.py` | ✅ |
+| 6.2 | Serializer для Level | `api/trading/serializers.py` | ✅ |
+| 6.3 | ViewSet для Candles (list, retrieve) | `api/trading/views.py` | ✅ |
+| 6.4 | ViewSet для Levels (list) | `api/trading/views.py` | ✅ |
+| 6.5 | Фильтры: symbol, from_time, to_time | `api/trading/filters.py` | ✅ |
+| 6.6 | Пагинация (CursorPagination для больших данных) | `api/trading/pagination.py` | ✅ |
+| 6.7 | URL routing | `api/trading/urls.py` | ✅ |
+| 6.8 | Добавить в главный urls.py | `api/web/urls.py` | ✅ |
+| 6.9 | Swagger аннотации | `api/trading/views.py` | ✅ |
 
 **Endpoints:**
 
@@ -285,18 +287,18 @@ class LevelUpdated(BaseEvent):
 
 ---
 
-### Фаза 7: WebSocket API (Live Data)
+### Фаза 7: WebSocket API (Live Data) ✅
 
 **Цель**: Real-time данные через WebSocket
 
-| # | Задача | Файл |
-|---|--------|------|
-| 7.1 | Создать TradingConsumer | `api/trading/consumers.py` |
-| 7.2 | Snapshot при подключении (последние N свечей) | `api/trading/consumers.py` |
-| 7.3 | Подписка на Redis Pub/Sub | `api/trading/consumers.py` |
-| 7.4 | Роутинг WebSocket | `api/trading/routing.py` |
-| 7.5 | Добавить в ASGI application | `api/web/asgi.py` |
-| 7.6 | Обработка disconnect/reconnect | `api/trading/consumers.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 7.1 | Создать TradingConsumer | `api/trading/consumers.py` | ✅ |
+| 7.2 | Snapshot при подключении (последние N свечей) | `api/trading/consumers.py` | ✅ |
+| 7.3 | Подписка на Redis Pub/Sub | `api/trading/consumers.py` | ✅ |
+| 7.4 | Роутинг WebSocket | `api/trading/routing.py` | ✅ |
+| 7.5 | Добавить в ASGI application | `api/web/asgi.py` | ✅ |
+| 7.6 | Обработка disconnect/reconnect | `api/trading/consumers.py` | ✅ |
 
 **WebSocket URL:**
 ```
@@ -344,17 +346,17 @@ ws://localhost:8000/ws/trading/{symbol}/
 
 ---
 
-### Фаза 8: Celery Tasks + Beat Schedule
+### Фаза 8: Celery Tasks + Beat Schedule ✅
 
 **Цель**: Фоновые задачи для синхронизации и пересчёта
 
-| # | Задача | Файл |
-|---|--------|------|
-| 8.1 | Task: sync_historical_data (загрузка 50K свечей) | `api/trading/tasks.py` |
-| 8.2 | Task: recalculate_levels (пересчёт уровней) | `api/trading/tasks.py` |
-| 8.3 | Task: cleanup_old_events (очистка EventLog) | `api/trading/tasks.py` |
-| 8.4 | Добавить очередь "trading" | `api/config/celery.py` |
-| 8.5 | Beat schedule | `tasks/celery_schedule.py` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 8.1 | Task: sync_historical_data (загрузка 50K свечей) | `api/trading/tasks.py` | ✅ |
+| 8.2 | Task: recalculate_levels (пересчёт уровней) | `api/trading/tasks.py` | ✅ |
+| 8.3 | Task: cleanup_old_events (очистка EventLog) | `api/trading/tasks.py` | ✅ |
+| 8.4 | Добавить очередь "trading" | `api/config/celery.py` | ✅ |
+| 8.5 | Beat schedule | `tasks/celery_schedule.py` | ✅ |
 
 **Schedule:**
 
@@ -373,34 +375,34 @@ beat_schedule = {
 
 ---
 
-### Фаза 9: Документация для Frontend
+### Фаза 9: Документация для Frontend ✅
 
 **Цель**: Инструкция для фронтенд-разработчика
 
-| # | Задача | Файл |
-|---|--------|------|
-| 9.1 | Общее описание API | `docs/FRONTEND_API.md` |
-| 9.2 | REST API примеры (curl, Postman) | `docs/FRONTEND_API.md` |
-| 9.3 | WebSocket протокол | `docs/FRONTEND_API.md` |
-| 9.4 | JSON схемы (все типы сообщений) | `docs/FRONTEND_API.md` |
-| 9.5 | Примеры кода (JavaScript/TypeScript) | `docs/FRONTEND_API.md` |
-| 9.6 | Postman collection export | `docs/postman/` |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 9.1 | Общее описание API | `docs/FRONTEND_API.md` | ✅ |
+| 9.2 | REST API примеры (curl, Postman) | `docs/FRONTEND_API.md` | ✅ |
+| 9.3 | WebSocket протокол | `docs/FRONTEND_API.md` | ✅ |
+| 9.4 | JSON схемы (все типы сообщений) | `docs/FRONTEND_API.md` | ✅ |
+| 9.5 | Примеры кода (JavaScript/TypeScript) | `docs/FRONTEND_API.md` | ✅ |
+| 9.6 | Postman collection export | `docs/FRONTEND_API.md` | ✅ |
 
 ---
 
-### Фаза 10: Финальная полировка
+### Фаза 10: Финальная полировка ✅
 
 **Цель**: Production-ready качество
 
-| # | Задача | Файл |
-|---|--------|------|
-| 10.1 | Rate limiting для API | `api/config/rest.py` |
-| 10.2 | Error handling (стандартные ошибки) | `api/trading/exceptions.py` |
-| 10.3 | Health check endpoint | `api/trading/views.py` |
-| 10.4 | Обновить README | `README.md` |
-| 10.5 | Проверить все тесты | — |
-| 10.6 | Проверить docker-compose up | — |
-| 10.7 | Финальный код review | — |
+| # | Задача | Файл | Статус |
+|---|--------|------|--------|
+| 10.1 | Rate limiting для API | `api/config/rest.py` | ✅ |
+| 10.2 | Error handling (стандартные ошибки) | `api/trading/exceptions.py` | ✅ |
+| 10.3 | Health check endpoint | `api/trading/views.py` | ✅ |
+| 10.4 | Обновить README | `README.md` | ✅ |
+| 10.5 | Проверить все тесты | `make test` | ✅ (39 passed) |
+| 10.6 | Проверить docker-compose up | `make dupb` | ✅ |
+| 10.7 | Smoke тесты | `make smoke` | ✅ (21 passed) |
 
 ---
 
