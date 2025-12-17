@@ -691,12 +691,60 @@ BREAKOUT_CONTINUATION = 30  # 30 минут после пробоя
 
 ---
 
+## Интеграция с Telegram ботом
+
+API интегрирован с Telegram ботом для отправки уведомлений администраторам.
+
+### Архитектура связки
+
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│   Django API    │────▶│  notify_admins  │────▶│  Telegram Bot   │
+│  (views.py)     │     │  (sync wrapper) │     │   API           │
+└─────────────────┘     └─────────────────┘     └─────────────────┘
+                               │
+                               ▼
+                        ┌─────────────────┐
+                        │  Admin Users    │
+                        │  (TELEGRAM_     │
+                        │   ADMIN_IDS)    │
+                        └─────────────────┘
+```
+
+### Компоненты
+
+| Компонент | Файл | Описание |
+|-----------|------|----------|
+| `notify_admins` | `bot/utils/notifications.py` | Async отправка сообщений всем админам |
+| `notify_admins_sync` | `bot/utils/notifications.py` | Sync обёртка для Django views |
+| `get_admin_ids` | `bot/utils/admin.py` | Получение списка ID из env |
+
+### События с уведомлениями
+
+| Событие | Endpoint | Сообщение |
+|---------|----------|-----------|
+| Seed данных | `POST /api/v1/trading/health/seed/` | 🌱 Seed: test data created |
+| Cleanup данных | `DELETE /api/v1/trading/health/cleanup/` | 🧹 Cleanup: data deleted |
+
+### Конфигурация
+
+```bash
+# .env
+TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
+TELEGRAM_ADMIN_IDS=123456789,987654321
+```
+
+> 📖 Подробнее о боте: [docs/BOT.md](BOT.md)
+
+---
+
 ## Документация
 
 | Файл | Описание |
 |------|----------|
 | `docs/FRONTEND_API.md` | Подробная документация API для frontend |
 | `docs/CTRADER_SETUP.md` | Гайд по получению cTrader credentials |
+| `docs/BOT.md` | Документация Telegram бота |
 | `docs/ARCHITECTURE.md` | Этот файл |
 | `/docs/` (URL) | Swagger UI |
 | `/redoc/` (URL) | ReDoc |

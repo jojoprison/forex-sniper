@@ -165,6 +165,41 @@ docs/
 
 ---
 
+## 🤖 Telegram уведомления
+
+Хочешь получать уведомления о событиях системы (seed/cleanup данных) в Telegram? Настрой за 2 минуты:
+
+### Как получить свой Telegram ID
+
+1. Запусти проект: `make upb`
+2. Открой бота в Telegram (ссылка из `TELEGRAM_BOT_TOKEN`)
+3. Напиши боту `/start`
+4. Напиши `/id` — бот ответит твоим ID (числом, например `123456789`)
+
+### Как подключить уведомления
+
+Добавь свой ID в `.env`:
+
+```bash
+TELEGRAM_ADMIN_IDS=123456789
+```
+
+Для нескольких админов — через запятую:
+
+```bash
+TELEGRAM_ADMIN_IDS=123456789,987654321
+```
+
+Перезапусти проект: `make upb`
+
+Теперь ты будешь получать уведомления:
+- 🌱 При создании тестовых данных (seed)
+- 🧹 При удалении данных (cleanup)
+
+> 📖 Подробнее: [docs/BOT.md](docs/BOT.md)
+
+---
+
 # English
 
 Backend for fetching OHLCV data from cTrader Open API, building support/resistance levels, and exposing data via HTTP and WebSocket.
@@ -302,3 +337,38 @@ ws.onmessage = (e) => console.log(JSON.parse(e.data));
 | `make smoke` | Smoke tests |
 | `make admin` | Create admin user |
 | `make logs` | View logs |
+
+---
+
+## 🤖 Telegram Notifications
+
+Want to receive system event notifications (seed/cleanup data) in Telegram? Set up in 2 minutes:
+
+### How to get your Telegram ID
+
+1. Start the project: `make upb`
+2. Open the bot in Telegram (link from `TELEGRAM_BOT_TOKEN`)
+3. Send `/start` to the bot
+4. Send `/id` — the bot will reply with your ID (a number like `123456789`)
+
+### How to enable notifications
+
+Add your ID to `.env`:
+
+```bash
+TELEGRAM_ADMIN_IDS=123456789
+```
+
+For multiple admins — comma-separated:
+
+```bash
+TELEGRAM_ADMIN_IDS=123456789,987654321
+```
+
+Restart the project: `make upb`
+
+Now you'll receive notifications:
+- 🌱 When test data is created (seed)
+- 🧹 When data is deleted (cleanup)
+
+> 📖 More info: [docs/BOT.md](docs/BOT.md)
