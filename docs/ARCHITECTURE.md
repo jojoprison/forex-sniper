@@ -12,26 +12,33 @@
 ### Путь данных: откуда что берётся
 
 ```
-cTrader API (источник данных)
+cTrader Open API (JSON WebSocket, порт 5035)
       │
-      ▼
-Celery Worker (фоновая задача каждый час)
+      ├──▶ [ИСТОРИЧЕСКИЕ] fetch_historical_candles()
+      │         │
+      │         ▼
+      │    21 день M1 свечей (до 30K свечей)
+      │         │
+      │         ▼
+      │    Сохраняет в PostgreSQL
       │
-      ├──▶ Сохраняет свечи в PostgreSQL
-      │
-      └──▶ Запускает алгоритм уровней
+      └──▶ [LIVE] subscribe_live()
                   │
                   ▼
-            Находит экстремумы (±60 свечей)
+            Новая свеча каждую минуту
                   │
-                  ▼
-            Сохраняет уровни в PostgreSQL
+                  ├──▶ Сохраняет в PostgreSQL
                   │
-                  ▼
-            Публикует событие в Redis
-                  │
-                  ▼
-            WebSocket отправляет на фронтенд
+                  └──▶ Запускает алгоритм уровней
+                              │
+                              ▼
+                        Находит экстремумы (±60 свечей)
+                              │
+                              ▼
+                        Публикует событие в Redis
+                              │
+                              ▼
+                        WebSocket отправляет на фронтенд
 ```
 
 ### Что происходит когда пользователь открывает страницу
@@ -50,16 +57,17 @@ Celery Worker (фоновая задача каждый час)
 
 ### Что происходит в реальном времени
 
-Когда приходит новая свеча от cTrader:
+Когда приходит новая свеча от cTrader (каждую минуту):
 
-1. **Celery task** получает данные
-2. **Сохраняет** свечу в базу данных
-3. **Проверяет** — это экстремум? (выше/ниже 60 соседних свечей)
-4. **Если да** — создаёт новый уровень
-5. **Проверяет** — пробит ли какой-то существующий уровень?
-6. **Публикует событие** в Redis Pub/Sub
-7. **WebSocket Consumer** получает событие из Redis
-8. **Отправляет JSON** всем подключённым клиентам
+1. **CTraderClient** получает `SPOT_EVENT` через WebSocket
+2. **Парсит** trendbar данные (OHLCV)
+3. **Сохраняет** свечу в базу данных
+4. **Проверяет** — это экстремум? (выше/ниже 60 соседних свечей)
+5. **Если да** — создаёт новый уровень
+6. **Проверяет** — пробит ли какой-то существующий уровень?
+7. **Публикует событие** в Redis Pub/Sub
+8. **WebSocket Consumer** получает событие из Redis
+9. **Отправляет JSON** всем подключённым клиентам
 
 ### Что видит пользователь на фронте
 
@@ -251,25 +259,43 @@ ws.onclose = () => {
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│  cTrader    │────▶│   Celery    │────▶│   Service   │────▶│  PostgreSQL │
-│    API      │     │    Task     │     │  candles.py │     │   Candle    │
+│  cTrader    │────▶│ CTraderClient│────▶│ CandleService│────▶│  PostgreSQL │
+│  WebSocket  │     │  (JSON API) │     │             │     │   Candle    │
 └─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
                            │
                            ▼
                     ┌─────────────┐     ┌─────────────┐
-                    │   Service   │────▶│   Level     │
-                    │  levels.py  │     │   model     │
+                    │ LevelService│────▶│   Level     │
+                    │             │     │   model     │
                     └─────────────┘     └─────────────┘
 ```
 
+**CTraderClient методы:**
+- `fetch_historical_candles()` — загружает до 21 дня M1 свечей (~30K)
+- `subscribe_live()` — подписывается на live данные (каждую минуту)
+
 **Celery Tasks:**
-- `sync_historical_data` — загружает 50K свечей для EURUSD и USDJPY
+- `sync_historical_data` — вызывает `fetch_historical_candles()` для каждого символа
 - `recalculate_levels` — пересчитывает уровни поддержки/сопротивления
-- Запускаются автоматически по расписанию (каждый час)
+- `start_live_feed` — запускает `subscribe_live()` для live данных
 
 ---
 
 ### 2. Live данные (real-time)
+
+```
+┌─────────────┐     ┌─────────────────────────────────────────────────────┐
+│  cTrader    │     │                   Django API                         │
+│  WebSocket  │────▶│  CTraderClient → handle_candle_received() →          │
+│  (WSS:5035) │     │  → LevelService → EventPublisher → Redis Pub/Sub     │
+└─────────────┘     └───────────────────────────┬─────────────────────────┘
+                                                │
+                                                ▼
+                    ┌─────────────┐     ┌─────────────┐
+                    │  WebSocket  │────▶│   Frontend  │
+                    │  Consumer   │     │   (JSON)    │
+                    └─────────────┘     └─────────────┘
+```
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
@@ -304,7 +330,7 @@ ws.onclose = () => {
 
 | Сервис | Назначение |
 |--------|------------|
-| `ctrader.py` | Клиент cTrader Open API (загрузка данных) |
+| `ctrader.py` | JSON WebSocket клиент cTrader Open API |
 | `candles.py` | Работа со свечами (OHLCV) |
 | `levels.py` | Алгоритм уровней поддержки/сопротивления |
 
@@ -315,6 +341,138 @@ ws.onclose = () => {
 | `types.py` | Pydantic модели событий |
 | `publisher.py` | Публикация в Redis + сохранение в БД |
 | `handlers.py` | Обработчики событий |
+
+---
+
+## Интеграция с cTrader Open API
+
+### Архитектура подключения
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                        CTraderClient                                     │
+│                   (api/trading/services/ctrader.py)                      │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  ┌──────────────┐    ┌──────────────┐    ┌──────────────────────────┐   │
+│  │   connect()  │───▶│ _auth_app()  │───▶│ _auth_account()          │   │
+│  │   WSS:5035   │    │ payloadType  │    │ payloadType 2102         │   │
+│  │              │    │    2100      │    │                          │   │
+│  └──────────────┘    └──────────────┘    └──────────────────────────┘   │
+│                                                                          │
+│  ┌────────────────────────────────────────────────────────────────────┐ │
+│  │                    ИСТОРИЧЕСКИЕ ДАННЫЕ                              │ │
+│  │  fetch_historical_candles() → ProtoOAGetTrendbarsReq (2137)        │ │
+│  │  - До 21 дня M1 свечей за запрос                                   │ │
+│  │  - ~30,000 свечей                                                   │ │
+│  │  - Сохраняет в PostgreSQL через CandleService                      │ │
+│  └────────────────────────────────────────────────────────────────────┘ │
+│                                                                          │
+│  ┌────────────────────────────────────────────────────────────────────┐ │
+│  │                       LIVE ДАННЫЕ                                   │ │
+│  │  subscribe_live() →                                                 │ │
+│  │    1. ProtoOASubscribeSpotsReq (2127) — подписка на котировки      │ │
+│  │    2. ProtoOASubscribeLiveTrendbarReq (2135) — подписка на свечи   │ │
+│  │    3. _listen_live_events() — слушает SPOT_EVENT (2126)            │ │
+│  │  - Новая свеча каждую минуту                                        │ │
+│  │  - Вызывает handle_candle_received()                                │ │
+│  └────────────────────────────────────────────────────────────────────┘ │
+│                                                                          │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+### Протокол cTrader Open API
+
+| Payload Type | Сообщение | Описание |
+|--------------|-----------|----------|
+| 2100 | `ProtoOAApplicationAuthReq` | Авторизация приложения |
+| 2101 | `ProtoOAApplicationAuthRes` | Ответ авторизации приложения |
+| 2102 | `ProtoOAAccountAuthReq` | Авторизация аккаунта |
+| 2103 | `ProtoOAAccountAuthRes` | Ответ авторизации аккаунта |
+| 2114 | `ProtoOASymbolsListReq` | Запрос списка символов |
+| 2115 | `ProtoOASymbolsListRes` | Ответ со списком символов |
+| 2127 | `ProtoOASubscribeSpotsReq` | Подписка на котировки |
+| 2135 | `ProtoOASubscribeLiveTrendbarReq` | Подписка на live свечи |
+| 2137 | `ProtoOAGetTrendbarsReq` | Запрос исторических свечей |
+| 2138 | `ProtoOAGetTrendbarsRes` | Ответ с историческими свечами |
+| 2126 | `ProtoOASpotEvent` | Событие новой котировки/свечи |
+| 51 | `Heartbeat` | Поддержание соединения |
+
+### Формат данных свечей (Trendbar)
+
+cTrader возвращает свечи в относительном формате:
+
+```python
+{
+    "utcTimestampInMinutes": 29234567,  # Время в минутах UTC
+    "low": 108500,                       # Минимум × 100000
+    "deltaOpen": 15,                     # open = low + deltaOpen
+    "deltaHigh": 45,                     # high = low + deltaHigh
+    "deltaClose": 30,                    # close = low + deltaClose
+    "volume": 1250
+}
+```
+
+Преобразование в реальные цены:
+```python
+open_price = (low + deltaOpen) / 100000  # 1.08515
+high_price = (low + deltaHigh) / 100000  # 1.08545
+low_price = low / 100000                  # 1.08500
+close_price = (low + deltaClose) / 100000 # 1.08530
+```
+
+### Частота обновлений
+
+| Режим | Частота | Описание |
+|-------|---------|----------|
+| **Historical** | Один раз | При запуске `sync_historical_data` task |
+| **Live M1** | Каждую минуту | Новая свеча по закрытию минуты |
+| **Heartbeat** | Каждые 30 сек | Для поддержания WebSocket соединения |
+
+### Режимы работы
+
+**С credentials (production):**
+```
+CTRADER_CLIENT_ID=xxx
+CTRADER_CLIENT_SECRET=xxx
+CTRADER_ACCESS_TOKEN=xxx
+CTRADER_ACCOUNT_ID=xxx
+CTRADER_HOST_TYPE=demo  # или live
+```
+→ CTraderClient подключается к cTrader WebSocket и получает реальные данные
+
+**Без credentials (development):**
+```
+CTRADER_CLIENT_ID=
+CTRADER_CLIENT_SECRET=
+CTRADER_ACCESS_TOKEN=
+CTRADER_ACCOUNT_ID=
+```
+→ CTraderClient генерирует mock данные для разработки/тестирования
+
+### Как запустить получение данных
+
+**1. Загрузить историю (Celery task):**
+```bash
+docker compose exec api python -c "
+from api.trading.tasks import sync_historical_data
+sync_historical_data.delay()
+"
+```
+
+**2. Запустить live feed (Celery task):**
+```bash
+docker compose exec api python -c "
+from api.trading.tasks import start_live_feed
+start_live_feed.delay()
+"
+```
+
+**3. Автоматически по расписанию:**
+- `sync_historical_data` — каждый час
+- `start_live_feed` — при старте приложения
+
+> 📖 Подробнее о настройке cTrader credentials: [docs/CTRADER_SETUP.md](CTRADER_SETUP.md)
 
 ---
 

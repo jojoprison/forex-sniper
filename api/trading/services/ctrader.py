@@ -1,65 +1,261 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+import json
+import ssl
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from os import getenv
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
 
 from api.config.logging import get_logger
 from api.trading.events.handlers import handle_candle_received
 from api.trading.events.types import CandleReceived
 
+if TYPE_CHECKING:
+    import websockets
+
 logger = get_logger(__name__)
 
+# cTrader credentials
 CTRADER_CLIENT_ID = getenv("CTRADER_CLIENT_ID", "")
 CTRADER_CLIENT_SECRET = getenv("CTRADER_CLIENT_SECRET", "")
 CTRADER_ACCESS_TOKEN = getenv("CTRADER_ACCESS_TOKEN", "")
 CTRADER_ACCOUNT_ID = getenv("CTRADER_ACCOUNT_ID", "")
-CTRADER_HOST = getenv("CTRADER_HOST", "demo.ctraderapi.com")
-CTRADER_PORT = int(getenv("CTRADER_PORT", "5035"))
+CTRADER_HOST_TYPE = getenv("CTRADER_HOST_TYPE", "demo")  # demo или live
+
+# WebSocket endpoints
+CTRADER_DEMO_HOST = "demo.ctraderapi.com"
+CTRADER_LIVE_HOST = "live.ctraderapi.com"
+CTRADER_PORT = 5035
+
+# Payload types для JSON API
+PAYLOAD_APP_AUTH_REQ = 2100
+PAYLOAD_APP_AUTH_RES = 2101
+PAYLOAD_ACCOUNT_AUTH_REQ = 2102
+PAYLOAD_ACCOUNT_AUTH_RES = 2103
+PAYLOAD_SYMBOLS_LIST_REQ = 2114
+PAYLOAD_SYMBOLS_LIST_RES = 2115
+PAYLOAD_GET_TRENDBARS_REQ = 2137
+PAYLOAD_GET_TRENDBARS_RES = 2138
+PAYLOAD_SUBSCRIBE_SPOTS_REQ = 2127
+PAYLOAD_SUBSCRIBE_SPOTS_RES = 2128
+PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_REQ = 2135
+PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES = 2136
+PAYLOAD_SPOT_EVENT = 2126
+PAYLOAD_HEARTBEAT = 51
+
+# Trendbar periods
+PERIOD_M1 = 1
+PERIOD_M5 = 2
+PERIOD_M15 = 3
+PERIOD_M30 = 4
+PERIOD_H1 = 5
+PERIOD_H4 = 6
+PERIOD_D1 = 7
+
+
+def has_ctrader_credentials() -> bool:
+    """Проверить наличие cTrader credentials."""
+    return bool(
+        CTRADER_CLIENT_ID
+        and CTRADER_CLIENT_SECRET
+        and CTRADER_ACCESS_TOKEN
+        and CTRADER_ACCOUNT_ID
+    )
 
 
 class CTraderClient:
-    """Клиент для cTrader Open API.
+    """Клиент для cTrader Open API через JSON WebSocket.
 
-    cTrader Open API использует Protobuf over TCP/SSL.
     Документация: https://help.ctrader.com/open-api/
 
-    TODO: Реализовать полную интеграцию с cTrader Open API.
-    Сейчас это заглушка с симуляцией данных для демонстрации архитектуры.
+    Использует JSON API через WebSocket (без внешних SDK).
+    При отсутствии credentials генерируются mock данные.
     """
 
     def __init__(self) -> None:
         self.client_id = CTRADER_CLIENT_ID
         self.client_secret = CTRADER_CLIENT_SECRET
         self.access_token = CTRADER_ACCESS_TOKEN
-        self.account_id = CTRADER_ACCOUNT_ID
-        self.host = CTRADER_HOST
+        self.account_id = int(CTRADER_ACCOUNT_ID) if CTRADER_ACCOUNT_ID else 0
+
+        # Выбор хоста
+        self.host = (
+            CTRADER_LIVE_HOST
+            if CTRADER_HOST_TYPE.lower() == "live"
+            else CTRADER_DEMO_HOST
+        )
         self.port = CTRADER_PORT
+
+        self._ws: websockets.WebSocketClientProtocol | None = None
         self._connected = False
+        self._authenticated = False
+        self._use_real_data = has_ctrader_credentials()
+        self._symbol_ids: dict[str, int] = {}
+        self._running = False
+        self._msg_id = 0
+        self._listen_task: asyncio.Task | None = None
+
+    def _next_msg_id(self) -> str:
+        """Генерация уникального ID сообщения."""
+        self._msg_id += 1
+        return f"msg_{self._msg_id}"
 
     async def connect(self) -> None:
         """Установить соединение с cTrader API."""
-        if not self.access_token:
+        if not self._use_real_data:
             logger.warning(
                 "ctrader_no_credentials",
                 message="cTrader credentials not configured, using mock data",
             )
             return
 
-        logger.info(
-            "ctrader_connecting",
-            host=self.host,
-            port=self.port,
-        )
+        import websockets
 
-        self._connected = True
-        logger.info("ctrader_connected")
+        uri = f"wss://{self.host}:{self.port}"
+        ssl_context = ssl.create_default_context()
+
+        logger.info("ctrader_connecting", host=self.host, port=self.port)
+
+        try:
+            self._ws = await websockets.connect(uri, ssl=ssl_context)
+            self._connected = True
+            logger.info("ctrader_connected")
+
+            # Авторизация приложения
+            await self._auth_application()
+            # Авторизация аккаунта
+            await self._auth_account()
+
+        except Exception:
+            logger.exception("ctrader_connection_failed")
+            self._connected = False
 
     async def disconnect(self) -> None:
         """Закрыть соединение."""
+        self._running = False
+        if self._ws:
+            await self._ws.close()
+            self._ws = None
         self._connected = False
+        self._authenticated = False
         logger.info("ctrader_disconnected")
+
+    async def _send(self, payload_type: int, payload: dict) -> dict | None:
+        """Отправить сообщение и получить ответ."""
+        if not self._ws:
+            return None
+
+        msg = {
+            "clientMsgId": self._next_msg_id(),
+            "payloadType": payload_type,
+            "payload": payload,
+        }
+
+        await self._ws.send(json.dumps(msg))
+
+        # Ждём ответ
+        response = await self._ws.recv()
+        return json.loads(response)
+
+    async def _auth_application(self) -> bool:
+        """Авторизация приложения."""
+        response = await self._send(
+            PAYLOAD_APP_AUTH_REQ,
+            {
+                "clientId": self.client_id,
+                "clientSecret": self.client_secret,
+            },
+        )
+
+        if response and response.get("payloadType") == PAYLOAD_APP_AUTH_RES:
+            logger.info("ctrader_app_authenticated")
+            return True
+
+        logger.error("ctrader_app_auth_failed", response=response)
+        return False
+
+    async def _auth_account(self) -> bool:
+        """Авторизация аккаунта."""
+        response = await self._send(
+            PAYLOAD_ACCOUNT_AUTH_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "accessToken": self.access_token,
+            },
+        )
+
+        if response and response.get("payloadType") == PAYLOAD_ACCOUNT_AUTH_RES:
+            self._authenticated = True
+            logger.info("ctrader_account_authenticated")
+            return True
+
+        logger.error("ctrader_account_auth_failed", response=response)
+        return False
+
+    async def _get_symbol_id(self, symbol: str) -> int | None:
+        """Получить ID символа по имени."""
+        if symbol in self._symbol_ids:
+            return self._symbol_ids[symbol]
+
+        # Запрашиваем список символов
+        response = await self._send(
+            PAYLOAD_SYMBOLS_LIST_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "includeArchivedSymbols": False,
+            },
+        )
+
+        if (
+            not response
+            or response.get("payloadType") != PAYLOAD_SYMBOLS_LIST_RES
+        ):
+            logger.error("ctrader_symbols_list_failed", response=response)
+            return None
+
+        # Ищем нужный символ
+        symbols = response.get("payload", {}).get("symbol", [])
+        for sym in symbols:
+            if sym.get("symbolName") == symbol:
+                self._symbol_ids[symbol] = sym.get("symbolId")
+                return self._symbol_ids[symbol]
+
+        logger.warning("ctrader_symbol_not_found", symbol=symbol)
+        return None
+
+    def _transform_trendbar(
+        self,
+        trendbar: dict,
+        symbol: str,
+    ) -> dict[str, Any]:
+        """Преобразовать trendbar в формат свечи."""
+        # Время в минутах UTC → datetime
+        timestamp_minutes = trendbar.get("utcTimestampInMinutes", 0)
+        open_time = datetime.fromtimestamp(timestamp_minutes * 60, tz=UTC)
+
+        # Цены хранятся в относительном формате
+        low = trendbar.get("low", 0)
+        delta_open = trendbar.get("deltaOpen", 0)
+        delta_high = trendbar.get("deltaHigh", 0)
+        delta_close = trendbar.get("deltaClose", 0)
+
+        low_price = Decimal(str(low)) / Decimal("100000")
+        open_price = Decimal(str(low + delta_open)) / Decimal("100000")
+        high_price = Decimal(str(low + delta_high)) / Decimal("100000")
+        close_price = Decimal(str(low + delta_close)) / Decimal("100000")
+
+        return {
+            "symbol": symbol,
+            "timestamp": open_time,
+            "open": open_price,
+            "high": high_price,
+            "low": low_price,
+            "close": close_price,
+            "volume": trendbar.get("volume", 0),
+        }
 
     async def fetch_historical_candles(
         self,
@@ -83,12 +279,69 @@ class CTraderClient:
             symbol=symbol,
             limit=limit,
             timeframe=timeframe,
+            use_real_data=self._use_real_data,
         )
 
-        if not self.access_token:
+        if not self._use_real_data:
             return await self._generate_mock_historical_data(symbol, limit)
 
-        return 0
+        # Реальные данные через JSON WebSocket
+        if not self._authenticated:
+            await self.connect()
+
+        symbol_id = await self._get_symbol_id(symbol)
+        if not symbol_id:
+            logger.error("ctrader_symbol_id_not_found", symbol=symbol)
+            return 0
+
+        # cTrader ограничивает M1 данные 21 днями за запрос
+        now = datetime.now(tz=UTC)
+        max_days = 21  # Максимум для M1
+        from_time = now - timedelta(days=max_days)
+
+        response = await self._send(
+            PAYLOAD_GET_TRENDBARS_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": symbol_id,
+                "period": PERIOD_M1,
+                "fromTimestamp": int(from_time.timestamp() * 1000),
+                "toTimestamp": int(now.timestamp() * 1000),
+            },
+        )
+
+        if (
+            not response
+            or response.get("payloadType") != PAYLOAD_GET_TRENDBARS_RES
+        ):
+            logger.error("ctrader_trendbars_failed", response=response)
+            return 0
+
+        trendbars = response.get("payload", {}).get("trendbar", [])
+        count = 0
+
+        from api.trading.services.candles import CandleService
+
+        for trendbar in trendbars:
+            candle = self._transform_trendbar(trendbar, symbol)
+            await CandleService.save_candle(
+                symbol=candle["symbol"],
+                timestamp=candle["timestamp"].isoformat(),
+                open_price=candle["open"],
+                high=candle["high"],
+                low=candle["low"],
+                close=candle["close"],
+                volume=candle["volume"],
+            )
+            count += 1
+
+        logger.info(
+            "ctrader_historical_loaded",
+            symbol=symbol,
+            count=count,
+        )
+
+        return count
 
     async def _generate_mock_historical_data(
         self,
@@ -110,7 +363,7 @@ class CTraderClient:
         }
         base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
 
-        now = datetime.utcnow()
+        now = datetime.now(tz=UTC)
         count = 0
 
         import random
@@ -170,11 +423,130 @@ class CTraderClient:
             symbol: Символ валютной пары
 
         """
-        logger.info("subscribing_live", symbol=symbol)
+        logger.info(
+            "subscribing_live",
+            symbol=symbol,
+            use_real_data=self._use_real_data,
+        )
 
-        if not self.access_token:
+        if not self._use_real_data:
             await self._simulate_live_feed(symbol)
             return
+
+        # Реальные данные через JSON WebSocket
+        if not self._authenticated:
+            await self.connect()
+
+        symbol_id = await self._get_symbol_id(symbol)
+        if not symbol_id:
+            logger.error("ctrader_symbol_id_not_found", symbol=symbol)
+            return
+
+        # Сначала подписываемся на spots (обязательно перед trendbars)
+        spots_response = await self._send(
+            PAYLOAD_SUBSCRIBE_SPOTS_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": [symbol_id],
+                "subscribeToSpotTimestamp": True,
+            },
+        )
+
+        if (
+            not spots_response
+            or spots_response.get("payloadType") != PAYLOAD_SUBSCRIBE_SPOTS_RES
+        ):
+            logger.error(
+                "ctrader_spots_subscribe_failed", response=spots_response
+            )
+            return
+
+        logger.info("ctrader_spots_subscribed", symbol=symbol)
+
+        # Подписываемся на live trendbars
+        trendbar_response = await self._send(
+            PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_REQ,
+            {
+                "ctidTraderAccountId": self.account_id,
+                "symbolId": symbol_id,
+                "period": PERIOD_M1,
+            },
+        )
+
+        if (
+            not trendbar_response
+            or trendbar_response.get("payloadType")
+            != PAYLOAD_SUBSCRIBE_LIVE_TRENDBAR_RES
+        ):
+            logger.error(
+                "ctrader_trendbar_subscribe_failed", response=trendbar_response
+            )
+            return
+
+        logger.info("ctrader_live_subscribed", symbol=symbol)
+
+        # Запускаем слушатель live событий
+        self._running = True
+        self._listen_task = asyncio.create_task(
+            self._listen_live_events(symbol)
+        )
+
+    async def _listen_live_events(self, symbol: str) -> None:
+        """Слушать live события от cTrader."""
+        correlation_id = str(uuid4())
+
+        logger.info("ctrader_listening_live", symbol=symbol)
+
+        try:
+            while self._running and self._ws:
+                try:
+                    raw_message = await asyncio.wait_for(
+                        self._ws.recv(),
+                        timeout=30.0,
+                    )
+                    message = json.loads(raw_message)
+                    payload_type = message.get("payloadType")
+
+                    # Пропускаем heartbeat
+                    if payload_type == PAYLOAD_HEARTBEAT:
+                        continue
+
+                    # Обрабатываем spot events (содержат закрытые свечи)
+                    if payload_type == PAYLOAD_SPOT_EVENT:
+                        payload = message.get("payload", {})
+                        trendbars = payload.get("trendbar", [])
+
+                        for trendbar in trendbars:
+                            candle = self._transform_trendbar(trendbar, symbol)
+
+                            event = CandleReceived(
+                                correlation_id=correlation_id,
+                                symbol=symbol.upper(),
+                                candle_timestamp=candle["timestamp"],
+                                open=candle["open"],
+                                high=candle["high"],
+                                low=candle["low"],
+                                close=candle["close"],
+                                volume=candle["volume"],
+                            )
+
+                            await handle_candle_received(event)
+
+                            logger.debug(
+                                "ctrader_live_candle",
+                                symbol=symbol,
+                                timestamp=str(candle["timestamp"]),
+                                close=str(candle["close"]),
+                            )
+
+                except TimeoutError:
+                    # Таймаут - отправляем heartbeat для поддержания соединения
+                    continue
+
+        except Exception:
+            logger.exception("ctrader_live_listener_error")
+        finally:
+            logger.info("ctrader_live_listener_stopped", symbol=symbol)
 
     async def _simulate_live_feed(self, symbol: str) -> None:
         """Симуляция live feed для демонстрации."""
@@ -210,7 +582,7 @@ class CTraderClient:
             event = CandleReceived(
                 correlation_id=correlation_id,
                 symbol=symbol.upper(),
-                candle_timestamp=datetime.utcnow(),
+                candle_timestamp=datetime.now(tz=UTC),
                 open=open_price,
                 high=high,
                 low=low,

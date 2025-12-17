@@ -97,13 +97,41 @@ CTRADER_CLIENT_ID=your_client_id_here
 CTRADER_CLIENT_SECRET=your_client_secret_here
 CTRADER_ACCESS_TOKEN=your_access_token_here
 CTRADER_ACCOUNT_ID=12345678
-CTRADER_HOST=demo.ctraderapi.com
-CTRADER_PORT=5035
+# demo или live
+CTRADER_HOST_TYPE=demo
 ```
 
 **Важно:**
-- Для **demo** аккаунта: `CTRADER_HOST=demo.ctraderapi.com`
-- Для **live** аккаунта: `CTRADER_HOST=live.ctraderapi.com`
+- Для **demo** аккаунта: `CTRADER_HOST_TYPE=demo`
+- Для **live** аккаунта: `CTRADER_HOST_TYPE=live`
+
+---
+
+## Архитектура интеграции
+
+```
+┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
+│  cTrader API    │────▶│  CTraderClient  │────▶│   PostgreSQL    │
+│  (JSON/WSS)     │     │  (Django API)   │     │   (Candles)     │
+└─────────────────┘     └────────┬────────┘     └─────────────────┘
+                                 │
+                                 ▼
+                        ┌─────────────────┐     ┌─────────────────┐
+                        │  EventPublisher │────▶│   WebSocket     │
+                        │  (Redis Pub/Sub)│     │   (Frontend)    │
+                        └─────────────────┘     └─────────────────┘
+```
+
+**Компоненты:**
+
+| Модуль | Описание |
+|--------|----------|
+| `CTraderClient` | JSON WebSocket клиент в `api/trading/services/ctrader.py` |
+| `CandleService` | Сохранение свечей в БД |
+| `EventPublisher` | Публикация событий в WebSocket через Redis |
+
+**Без credentials:**
+- Автоматически используются mock данные для разработки/тестирования
 
 ---
 
