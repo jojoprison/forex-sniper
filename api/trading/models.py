@@ -8,17 +8,17 @@ from api.common.models import TimeStampedModel
 class Candle(TimeStampedModel):
     """OHLCV данные свечи."""
 
-    symbol = models.CharField(max_length=10, db_index=True)
-    timestamp = models.DateTimeField(db_index=True)
-    open = models.DecimalField(max_digits=12, decimal_places=5)
-    high = models.DecimalField(max_digits=12, decimal_places=5)
-    low = models.DecimalField(max_digits=12, decimal_places=5)
-    close = models.DecimalField(max_digits=12, decimal_places=5)
-    volume = models.PositiveIntegerField()
+    symbol = models.CharField("Символ", max_length=10, db_index=True, help_text="Валютная пара (EURUSD, USDJPY)")
+    timestamp = models.DateTimeField("Время", db_index=True, help_text="Время открытия свечи")
+    open = models.DecimalField("Открытие", max_digits=12, decimal_places=5, help_text="Цена открытия")
+    high = models.DecimalField("Максимум", max_digits=12, decimal_places=5, help_text="Максимальная цена")
+    low = models.DecimalField("Минимум", max_digits=12, decimal_places=5, help_text="Минимальная цена")
+    close = models.DecimalField("Закрытие", max_digits=12, decimal_places=5, help_text="Цена закрытия")
+    volume = models.PositiveIntegerField("Объём", help_text="Объём торгов")
 
     class Meta:
-        verbose_name = "Candle"
-        verbose_name_plural = "Candles"
+        verbose_name = "Свеча"
+        verbose_name_plural = "Свечи"
         unique_together = ("symbol", "timestamp")
         ordering = ["-timestamp"]
         indexes = [
@@ -34,26 +34,28 @@ class SupportResistanceLevel(TimeStampedModel):
     """Уровень поддержки или сопротивления."""
 
     class LevelType(models.TextChoices):
-        SUPPORT = "support", "Support"
-        RESISTANCE = "resistance", "Resistance"
+        SUPPORT = "support", "Поддержка"
+        RESISTANCE = "resistance", "Сопротивление"
 
-    symbol = models.CharField(max_length=10, db_index=True)
-    level_type = models.CharField(max_length=16, choices=LevelType.choices)
-    price = models.DecimalField(max_digits=12, decimal_places=5)
-    formed_at = models.DateTimeField()
-    broken_at = models.DateTimeField(null=True, blank=True)
-    is_active = models.BooleanField(default=True, db_index=True)
+    symbol = models.CharField("Символ", max_length=10, db_index=True, help_text="Валютная пара")
+    level_type = models.CharField("Тип уровня", max_length=16, choices=LevelType.choices, help_text="Поддержка или сопротивление")
+    price = models.DecimalField("Цена", max_digits=12, decimal_places=5, help_text="Цена уровня")
+    formed_at = models.DateTimeField("Сформирован", help_text="Когда уровень был создан")
+    broken_at = models.DateTimeField("Пробит", null=True, blank=True, help_text="Когда цена пробила уровень")
+    is_active = models.BooleanField("Активен", default=True, db_index=True, help_text="Уровень ещё действует")
     source_candle = models.ForeignKey(
         Candle,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name="levels",
+        verbose_name="Исходная свеча",
+        help_text="Свеча, на основе которой построен уровень",
     )
 
     class Meta:
-        verbose_name = "Support/Resistance Level"
-        verbose_name_plural = "Support/Resistance Levels"
+        verbose_name = "Уровень"
+        verbose_name_plural = "Уровни"
         ordering = ["-formed_at"]
         indexes = [
             models.Index(fields=["symbol", "is_active"]),
@@ -68,16 +70,16 @@ class SupportResistanceLevel(TimeStampedModel):
 class EventLog(models.Model):
     """Лог событий для персистентности и отладки."""
 
-    event_id = models.CharField(max_length=36, unique=True, db_index=True)
-    correlation_id = models.CharField(max_length=36, null=True, blank=True, db_index=True)
-    event_type = models.CharField(max_length=64, db_index=True)
-    source = models.CharField(max_length=64, default="unknown")
-    payload = models.JSONField()
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    event_id = models.CharField("ID события", max_length=36, unique=True, db_index=True, help_text="Уникальный идентификатор")
+    correlation_id = models.CharField("ID корреляции", max_length=36, null=True, blank=True, db_index=True, help_text="Для связи событий")
+    event_type = models.CharField("Тип события", max_length=64, db_index=True, help_text="candle_received, level_updated")
+    source = models.CharField("Источник", max_length=64, default="unknown", help_text="Откуда пришло событие")
+    payload = models.JSONField("Данные", help_text="JSON с полезной нагрузкой")
+    created_at = models.DateTimeField("Создано", auto_now_add=True, db_index=True)
 
     class Meta:
-        verbose_name = "Event Log"
-        verbose_name_plural = "Event Logs"
+        verbose_name = "Событие"
+        verbose_name_plural = "События"
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["event_type", "created_at"]),
