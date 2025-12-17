@@ -83,11 +83,11 @@ mypy:
 
 # TESTS (запуск через Docker)
 test:
-	docker compose exec api python -m pytest tests/unit/ tests/integration/ -v --tb=short --no-cov
+	docker compose exec -e DATABASE_URL=postgres://$${POSTGRES_USER}:$${POSTGRES_PASSWORD}@db:5432/$${POSTGRES_DB} api python -m pytest tests/unit/ tests/integration/ -v --tb=short --no-cov
 
 smoke:
 	@chmod +x scripts/smoke_test.sh
-	@./scripts/smoke_test.sh
+	@scripts/smoke_test.sh
 
 
 # Docker orchestration
