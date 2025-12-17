@@ -99,12 +99,6 @@ CTRADER_ACCESS_TOKEN=your_access_token_here
 CTRADER_ACCOUNT_ID=12345678
 # demo или live
 CTRADER_HOST_TYPE=demo
-# Символы для отслеживания (через запятую)
-CTRADER_SYMBOLS=EURUSD,USDJPY
-# Таймфрейм: M1, M5, M15, M30, H1, H4, D1
-CTRADER_TIMEFRAME=M1
-# Количество исторических свечей для загрузки
-CTRADER_HISTORICAL_LIMIT=50000
 ```
 
 **Важно:**
