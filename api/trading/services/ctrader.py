@@ -471,6 +471,63 @@ class CTraderClient:
         self._running = True
         asyncio.create_task(self._listen_live_events(symbol))
 
+    async def _listen_live_events(self, symbol: str) -> None:
+        """Слушать live события от cTrader."""
+        correlation_id = str(uuid4())
+
+        logger.info("ctrader_listening_live", symbol=symbol)
+
+        try:
+            while self._running and self._ws:
+                try:
+                    raw_message = await asyncio.wait_for(
+                        self._ws.recv(),
+                        timeout=30.0,
+                    )
+                    message = json.loads(raw_message)
+                    payload_type = message.get("payloadType")
+
+                    # Пропускаем heartbeat
+                    if payload_type == PAYLOAD_HEARTBEAT:
+                        continue
+
+                    # Обрабатываем spot events (содержат закрытые свечи)
+                    if payload_type == PAYLOAD_SPOT_EVENT:
+                        payload = message.get("payload", {})
+                        trendbars = payload.get("trendbar", [])
+
+                        for trendbar in trendbars:
+                            candle = self._transform_trendbar(trendbar, symbol)
+
+                            event = CandleReceived(
+                                correlation_id=correlation_id,
+                                symbol=symbol.upper(),
+                                candle_timestamp=candle["timestamp"],
+                                open=candle["open"],
+                                high=candle["high"],
+                                low=candle["low"],
+                                close=candle["close"],
+                                volume=candle["volume"],
+                            )
+
+                            await handle_candle_received(event)
+
+                            logger.debug(
+                                "ctrader_live_candle",
+                                symbol=symbol,
+                                timestamp=str(candle["timestamp"]),
+                                close=str(candle["close"]),
+                            )
+
+                except asyncio.TimeoutError:
+                    # Таймаут - отправляем heartbeat для поддержания соединения
+                    continue
+
+        except Exception:
+            logger.exception("ctrader_live_listener_error")
+        finally:
+            logger.info("ctrader_live_listener_stopped", symbol=symbol)
+
     async def _simulate_live_feed(self, symbol: str) -> None:
         """Симуляция live feed для демонстрации."""
         import random
