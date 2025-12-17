@@ -52,8 +52,50 @@
 
 - `formatting.py` — форматирование текстов сообщений
 - `notifications.py` — утилиты для отправки уведомлений (админам и т.п.)
+- `admin.py` — работа с ID администраторов из `TELEGRAM_ADMIN_IDS`
 
 Если логика становится «толстой» и связана с бизнес‑доменом (объявления, расчёты), её лучше выносить в `api/` (модели/сервисы), а в боте только вызывать готовые функции.
+
+---
+
+## Уведомления администраторам
+
+Модуль `bot/utils/notifications.py` предоставляет функции для отправки уведомлений админам бота.
+
+### Функции
+
+| Функция | Описание |
+|---------|----------|
+| `notify_admins(message, bot=None)` | Асинхронная отправка сообщения всем админам |
+| `notify_admins_sync(message)` | Синхронная обёртка для вызова из Django views/commands |
+| `notify_admins_about_error(bot, error_message, user_id=None)` | Уведомление об ошибке в боте |
+
+### Использование из Django
+
+```python
+from bot.utils.notifications import notify_admins_sync
+
+# В view или management command
+notify_admins_sync("📊 <b>Событие:</b> описание события")
+```
+
+### Использование из aiogram handlers
+
+```python
+from bot.utils.notifications import notify_admins
+
+# В async handler
+await notify_admins("📊 <b>Событие:</b> описание события", bot=bot)
+```
+
+### Интеграции
+
+Уведомления автоматически отправляются при:
+
+- **Seed данных** (`POST /api/v1/trading/health/seed/`) — создание тестовых свечей и уровней
+- **Cleanup данных** (`DELETE /api/v1/trading/health/cleanup/`) — удаление данных
+
+> ⚠️ Для работы уведомлений необходимо задать `TELEGRAM_ADMIN_IDS` в `.env` (формат: `123,456,789`).
 
 ---
 

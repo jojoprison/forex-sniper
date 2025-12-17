@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from datetime import timedelta
 from decimal import Decimal
@@ -27,9 +28,12 @@ from api.trading.serializers import (
     SupportResistanceLevelSerializer,
     SymbolSerializer,
 )
+from bot.utils.notifications import notify_admins_sync
 
 if TYPE_CHECKING:
     from rest_framework.request import Request
+
+logger = logging.getLogger(__name__)
 
 
 @extend_schema_view(
@@ -219,6 +223,17 @@ class HealthViewSet(GenericViewSet):
             if created:
                 levels_created += 1
 
+        # Notify admins about seed
+        try:
+            notify_admins_sync(
+                f"\ud83c\udf31 <b>Seed: test data created</b>\n\n"
+                f"\ud83d\udcca <b>Symbol:</b> {symbol}\n"
+                f"\ud83d\udd6f <b>Candles:</b> {candles_created}\n"
+                f"\ud83d\udcc8 <b>Levels:</b> {levels_created}"
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("Failed to send seed notification")
+
         return Response(
             {
                 "status": "seeded",
@@ -250,6 +265,17 @@ class HealthViewSet(GenericViewSet):
         else:
             candles_deleted, _ = Candle.objects.all().delete()
             levels_deleted, _ = SupportResistanceLevel.objects.all().delete()
+
+        # Notify admins about cleanup
+        try:
+            symbol_info = f" ({symbol})" if symbol else " (all symbols)"
+            notify_admins_sync(
+                f"\ud83e\uddf9 <b>Cleanup: data deleted</b>{symbol_info}\n\n"
+                f"\ud83d\udd6f <b>Candles:</b> {candles_deleted}\n"
+                f"\ud83d\udcc8 <b>Levels:</b> {levels_deleted}"
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("Failed to send cleanup notification")
 
         return Response(
             {
