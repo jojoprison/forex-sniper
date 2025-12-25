@@ -203,8 +203,72 @@ class LevelService:
         return broken_levels
 
     @classmethod
+    async def _check_historical_breakouts(
+        cls,
+        symbol: str,
+        candles: list[Candle],
+    ) -> int:
+        """Проверить пробития уровней по историческим свечам.
+        
+        Для каждого активного уровня находим первую свечу после его формирования,
+        которая пробила уровень.
+        """
+        from api.trading.models import SupportResistanceLevel
+
+        active_levels = await sync_to_async(
+            lambda: list(
+                SupportResistanceLevel.objects.filter(
+                    symbol=symbol.upper(),
+                    is_active=True,
+                    broken_at__isnull=True,
+                ),
+            ),
+        )()
+
+        if not active_levels or not candles:
+            return 0
+
+        # Создаём индекс свечей по timestamp для быстрого поиска
+        candle_by_ts = {c.timestamp: c for c in candles}
+        sorted_timestamps = sorted(candle_by_ts.keys())
+
+        breakouts_count = 0
+
+        for level in active_levels:
+            # Находим свечи после формирования уровня
+            for ts in sorted_timestamps:
+                if ts <= level.formed_at:
+                    continue
+
+                candle = candle_by_ts[ts]
+                is_broken = False
+
+                if level.level_type == "resistance" and candle.high > level.price:
+                    is_broken = True
+                elif level.level_type == "support" and candle.low < level.price:
+                    is_broken = True
+
+                if is_broken:
+                    level.broken_at = candle.timestamp
+                    await sync_to_async(level.save)()
+                    breakouts_count += 1
+                    logger.info(
+                        "historical_breakout_detected",
+                        level_id=level.id,
+                        level_type=level.level_type,
+                        price=str(level.price),
+                        broken_at=str(candle.timestamp),
+                    )
+                    break  # Уровень пробит, переходим к следующему
+
+        return breakouts_count
+
+    @classmethod
     async def recalculate_levels(cls, symbol: str) -> dict:
-        """Пересчитать уровни для символа на основе всех свечей."""
+        """Пересчитать уровни для символа на основе всех свечей.
+        
+        Также проверяет пробития существующих уровней.
+        """
         from api.trading.models import Candle, SupportResistanceLevel
 
         candles = await sync_to_async(
@@ -256,14 +320,19 @@ class LevelService:
             if created:
                 created_support += 1
 
+        # Проверяем пробития активных уровней по всем свечам после их формирования
+        breakouts_count = await cls._check_historical_breakouts(symbol, candles)
+
         logger.info(
             "levels_recalculated",
             symbol=symbol,
             resistance_created=created_resistance,
             support_created=created_support,
+            breakouts=breakouts_count,
         )
 
         return {
             "resistance": created_resistance,
             "support": created_support,
+            "breakouts": breakouts_count,
         }
