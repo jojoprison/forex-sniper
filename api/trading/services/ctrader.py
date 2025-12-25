@@ -401,6 +401,28 @@ class CTraderClient:
             # Обрабатываем spot events
             if message.payloadType == ProtoOASpotEvent().payloadType:
                 data = Protobuf.extract(message)
+                
+                # Проверяем пробития на каждом тике (реальное время)
+                if hasattr(data, 'bid') and data.bid:
+                    from api.trading.services.levels import LevelService
+                    spot_price = Decimal(str(data.bid)) / Decimal("100000")
+                    spot_time = datetime.fromtimestamp(
+                        data.timestamp / 1000, tz=UTC
+                    ) if hasattr(data, 'timestamp') and data.timestamp else datetime.now(tz=UTC)
+                    
+                    loop = asyncio.new_event_loop()
+                    try:
+                        loop.run_until_complete(
+                            LevelService.check_level_breakout(
+                                symbol=symbol,
+                                current_price=spot_price,
+                                current_time=spot_time,
+                            )
+                        )
+                    finally:
+                        loop.close()
+                
+                # Обрабатываем завершённые свечи M1
                 for trendbar in data.trendbar:
                     candle = self._transform_trendbar(trendbar, symbol)
                     event = CandleReceived(

@@ -973,7 +973,7 @@ requires-dist = [
     { name = "channels", specifier = ">=4.2.0" },
     { name = "channels-redis", specifier = ">=4.2.0" },
     { name = "colorlog", specifier = "==6.10.1" },
-    { name = "ctrader-open-api", specifier = "==0.9.2" },
+    { name = "ctrader-open-api", specifier = ">=0.9.2" },
     { name = "daphne", specifier = ">=4.1.0" },
     { name = "dashscope", specifier = ">=1.23.2" },
     { name = "dj-database-url", specifier = "==3.0.1" },
