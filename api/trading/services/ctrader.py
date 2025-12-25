@@ -125,9 +125,15 @@ class CTraderClient:
             logger.info("ctrader_connected")
 
             # Авторизация приложения
-            await self._auth_application()
+            if not await self._auth_application():
+                await self.disconnect()
+                msg = "cTrader app authentication failed"
+                raise RuntimeError(msg)
             # Авторизация аккаунта
-            await self._auth_account()
+            if not await self._auth_account():
+                await self.disconnect()
+                msg = "cTrader account authentication failed"
+                raise RuntimeError(msg)
 
         except Exception:
             logger.exception("ctrader_connection_failed")
@@ -523,9 +529,7 @@ class CTraderClient:
 
         # Запускаем слушатель live событий
         self._running = True
-        self._listen_task = asyncio.create_task(
-            self._listen_live_events(symbol)
-        )
+        await self._listen_live_events(symbol)
 
     async def _listen_live_events(self, symbol: str) -> None:
         """Слушать live события от cTrader."""
