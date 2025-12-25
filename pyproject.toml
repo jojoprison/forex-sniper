@@ -46,7 +46,7 @@ dependencies = [
     "django-filter>=24.3",
     "uvloop>=0.21.0",
     "websockets>=13.0",
-    "ctrader-open-api>=0.10.0",
+    "ctrader-open-api>=0.9.2",
 ]
 
 [project.optional-dependencies]
