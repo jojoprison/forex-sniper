@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import zoneinfo
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from asgiref.sync import sync_to_async
+from django.utils import timezone as django_timezone
 
+from api.config.application import TIME_ZONE
 from api.config.logging import get_logger
 
 if TYPE_CHECKING:
@@ -13,6 +16,17 @@ if TYPE_CHECKING:
     from api.trading.models import Candle
 
 logger = get_logger(__name__)
+
+MOSCOW_TZ = zoneinfo.ZoneInfo(TIME_ZONE)
+
+
+def _to_local_isoformat(dt) -> str | None:
+    """Конвертировать datetime в локальную таймзону и вернуть isoformat."""
+    if dt is None:
+        return None
+    if django_timezone.is_aware(dt):
+        return dt.astimezone(MOSCOW_TZ).isoformat()
+    return dt.isoformat()
 
 LOOKBACK_PERIODS = 60
 BREAKOUT_CONTINUATION_MINUTES = 30
@@ -57,10 +71,8 @@ class LevelService:
                 "symbol": lv["symbol"],
                 "level_type": lv["level_type"],
                 "price": str(lv["price"]),
-                "formed_at": lv["formed_at"].isoformat(),
-                "broken_at": lv["broken_at"].isoformat()
-                if lv["broken_at"]
-                else None,
+                "formed_at": _to_local_isoformat(lv["formed_at"]),
+                "broken_at": _to_local_isoformat(lv["broken_at"]),
                 "is_active": lv["is_active"],
             }
             for lv in levels
