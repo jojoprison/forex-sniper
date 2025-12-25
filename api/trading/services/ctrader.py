@@ -410,17 +410,20 @@ class CTraderClient:
                         data.timestamp / 1000, tz=UTC
                     ) if hasattr(data, 'timestamp') and data.timestamp else datetime.now(tz=UTC)
                     
-                    loop = asyncio.new_event_loop()
+                    # Используем существующий event loop от Twisted asyncio reactor
                     try:
-                        loop.run_until_complete(
+                        loop = asyncio.get_running_loop()
+                        asyncio.ensure_future(
                             LevelService.check_level_breakout(
                                 symbol=symbol,
                                 current_price=spot_price,
                                 current_time=spot_time,
-                            )
+                            ),
+                            loop=loop,
                         )
-                    finally:
-                        loop.close()
+                    except RuntimeError:
+                        # Fallback если loop не запущен
+                        pass
                 
                 # Обрабатываем завершённые свечи M1
                 for trendbar in data.trendbar:
@@ -435,12 +438,15 @@ class CTraderClient:
                         close=candle["close"],
                         volume=candle["volume"],
                     )
-                    # Синхронно вызываем async handler
-                    loop = asyncio.new_event_loop()
+                    # Используем существующий event loop
                     try:
-                        loop.run_until_complete(handle_candle_received(event))
-                    finally:
-                        loop.close()
+                        loop = asyncio.get_running_loop()
+                        asyncio.ensure_future(
+                            handle_candle_received(event),
+                            loop=loop,
+                        )
+                    except RuntimeError:
+                        pass
 
                     logger.debug(
                         "ctrader_live_candle",

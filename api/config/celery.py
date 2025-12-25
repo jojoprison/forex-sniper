@@ -42,9 +42,10 @@ task_queues = (
 )
 
 # Optional: task routing rules (module or task name patterns)
+# Use ** for nested modules (api.trading.tasks.*)
 task_routes = {
-    "api.ai.*": {"queue": "ai", "routing_key": "ai"},
-    "api.trading.*": {"queue": "trading", "routing_key": "trading"},
+    "api.ai.tasks.*": {"queue": "ai", "routing_key": "ai"},
+    "api.trading.tasks.*": {"queue": "trading", "routing_key": "trading"},
 }
 
 # Centralized beat schedule import (optional file)

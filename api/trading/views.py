@@ -299,3 +299,139 @@ class HealthViewSet(GenericViewSet):
             },
             status=status.HTTP_200_OK,
         )
+
+    @extend_schema(
+        summary="Sync historical data",
+        description="Загрузить исторические данные с cTrader (50000 свечей). "
+        "Задача выполняется асинхронно через Celery. "
+        "После загрузки подключитесь к WebSocket для получения snapshot.",
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "description": "Символ (EURUSD, USDJPY). Если не указан — все символы.",
+                        "example": "EURUSD",
+                    },
+                    "async": {
+                        "type": "boolean",
+                        "description": "Запустить асинхронно (по умолчанию true).",
+                        "default": True,
+                    },
+                },
+            },
+        },
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["post"])
+    def sync(self, request: Request) -> Response:
+        """Запустить синхронизацию исторических данных с cTrader."""
+        from api.trading.tasks import sync_historical_data
+
+        symbol = request.data.get("symbol")
+        run_async = request.data.get("async", True)
+
+        symbol_info = f" ({symbol})" if symbol else " (all symbols)"
+
+        if run_async:
+            # Запускаем через Celery (отдельный процесс, обходит ReactorNotRestartable)
+            task = sync_historical_data.apply_async(
+                args=[symbol], queue="trading"
+            )
+
+            try:
+                notify_admins_sync(
+                    f"<b>[SYNC] Started</b>{symbol_info}\n\n"
+                    f"Task ID: {task.id}\n"
+                    f"Status: queued"
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("Failed to send sync notification")
+
+            return Response(
+                {
+                    "status": "started",
+                    "task_id": task.id,
+                    "message": f"Sync task queued{symbol_info}. "
+                    "Check Celery logs for progress.",
+                    "next_step": "Wait ~30 sec, then connect to WebSocket: "
+                    "ws://HOST:PORT/ws/trading/EURUSD/",
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+
+        # Синхронный режим (может не работать при повторных вызовах)
+        try:
+            result = sync_historical_data(symbol)
+
+            try:
+                total_candles = sum(
+                    r.get("count", 0)
+                    for r in result.values()
+                    if r.get("status") == "success"
+                )
+                notify_admins_sync(
+                    f"<b>[SYNC] Historical data loaded</b>{symbol_info}\n\n"
+                    f"Total candles: {total_candles}\n"
+                    f"Result: {result}"
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("Failed to send sync notification")
+
+            return Response(
+                {
+                    "status": "synced",
+                    "result": result,
+                    "next_step": "Connect to WebSocket to get snapshot: "
+                    "ws://HOST:PORT/ws/trading/EURUSD/",
+                },
+                status=status.HTTP_200_OK,
+            )
+        except Exception as e:
+            logger.exception("sync_failed", error=str(e))
+            return Response(
+                {"status": "error", "error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+    @extend_schema(
+        summary="Recalculate levels",
+        description="Пересчитать уровни поддержки/сопротивления.",
+        request={
+            "application/json": {
+                "type": "object",
+                "properties": {
+                    "symbol": {
+                        "type": "string",
+                        "description": "Символ (EURUSD, USDJPY). Если не указан — все символы.",
+                        "example": "EURUSD",
+                    },
+                },
+            },
+        },
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=False, methods=["post"])
+    def recalculate(self, request: Request) -> Response:
+        """Запустить пересчёт уровней поддержки/сопротивления."""
+        from api.trading.tasks import recalculate_levels
+
+        symbol = request.data.get("symbol")
+
+        try:
+            result = recalculate_levels(symbol)
+
+            return Response(
+                {
+                    "status": "recalculated",
+                    "result": result,
+                },
+                status=status.HTTP_200_OK,
+            )
+        except Exception as e:
+            logger.exception("recalculate_failed", error=str(e))
+            return Response(
+                {"status": "error", "error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

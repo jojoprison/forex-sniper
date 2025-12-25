@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Trading API",
-    "description": "API для получения OHLCV данных и уровней поддержки/сопротивления",
+    "description": "API для получения OHLCV данных и уровней поддержки/сопротивления.\n\n## WebSocket (real-time данные)\n\n⚠️ WebSocket запросы НЕ сохраняются в Postman коллекции — это ограничение формата.\n\n**Как подключиться:**\n1. Postman: File → New → WebSocket Request\n2. URL: ws://localhost:8017/ws/trading/EURUSD/\n3. Нажмите Connect\n\n**Или через терминал:**\nwscat -c ws://localhost:8017/ws/trading/EURUSD/\n\n**Сообщения от сервера:**\n- snapshot — при подключении (100 свечей + уровни)\n- candle — новая котировка\n- level — создание/пробой уровня\n- pong — ответ на ping\n\n**Ping:** отправьте {\"type\": \"ping\"}",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -34,6 +34,36 @@
           "request": {
             "method": "DELETE",
             "url": "{{base_url}}/api/v1/trading/health/cleanup/?symbol=EURUSD"
+          }
+        },
+        {
+          "name": "🔄 Sync Historical Data (cTrader)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"EURUSD\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/trading/health/sync/",
+            "description": "Загрузить исторические данные с cTrader.\n\nЗадача выполняется асинхронно через Celery.\nПодождите ~30 сек и подключитесь к WebSocket:\nws://localhost:8017/ws/trading/EURUSD/\n\nВы получите snapshot с загруженными данными."
+          }
+        },
+        {
+          "name": "🔄 Recalculate Levels",
+          "request": {
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"symbol\": \"EURUSD\"\n}"
+            },
+            "url": "{{base_url}}/api/v1/trading/health/recalculate/",
+            "description": "Пересчитать уровни поддержки/сопротивления на основе загруженных свечей."
           }
         }
       ]
