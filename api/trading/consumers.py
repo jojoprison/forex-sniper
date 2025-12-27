@@ -81,24 +81,34 @@ class TradingConsumer(AsyncWebsocketConsumer):
 
     async def candle_update(self, event: dict) -> None:
         """Handle candle update from channel layer."""
+        data = event.get("data", {})
         await self.send(
             json.dumps(
                 {
                     "type": "candle",
-                    "event_id": event.get("event_id"),
-                    "data": event.get("data"),
+                    "symbol": data.get("symbol"),
+                    "open": data.get("open"),
+                    "high": data.get("high"),
+                    "low": data.get("low"),
+                    "close": data.get("close"),
+                    "volume": data.get("volume"),
+                    "timestamp": data.get("candle_timestamp"),
                 },
             ),
         )
 
     async def level_update(self, event: dict) -> None:
         """Handle level update from channel layer."""
+        data = event.get("data", {})
         await self.send(
             json.dumps(
                 {
                     "type": "level",
-                    "event_id": event.get("event_id"),
-                    "data": event.get("data"),
+                    "symbol": data.get("symbol"),
+                    "level_type": data.get("level_type"),
+                    "price": data.get("price"),
+                    "is_active": data.get("is_active"),
+                    "action": data.get("action"),
                 },
             ),
         )
@@ -170,24 +180,34 @@ class MultiTradingConsumer(AsyncWebsocketConsumer):
 
     async def candle_update(self, event: dict) -> None:
         """Handle candle update from channel layer."""
+        data = event.get("data", {})
         await self.send(
             json.dumps(
                 {
                     "type": "candle",
-                    "event_id": event.get("event_id"),
-                    "data": event.get("data"),
+                    "symbol": data.get("symbol"),
+                    "open": data.get("open"),
+                    "high": data.get("high"),
+                    "low": data.get("low"),
+                    "close": data.get("close"),
+                    "volume": data.get("volume"),
+                    "timestamp": data.get("candle_timestamp"),
                 },
             ),
         )
 
     async def level_update(self, event: dict) -> None:
         """Handle level update from channel layer."""
+        data = event.get("data", {})
         await self.send(
             json.dumps(
                 {
                     "type": "level",
-                    "event_id": event.get("event_id"),
-                    "data": event.get("data"),
+                    "symbol": data.get("symbol"),
+                    "level_type": data.get("level_type"),
+                    "price": data.get("price"),
+                    "is_active": data.get("is_active"),
+                    "action": data.get("action"),
                 },
             ),
         )
