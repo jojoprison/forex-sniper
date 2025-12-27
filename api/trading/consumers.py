@@ -5,6 +5,7 @@ import json
 from channels.generic.websocket import AsyncWebsocketConsumer
 
 from api.config.logging import get_logger
+from api.trading.constants import SUPPORTED_SYMBOLS
 
 logger = get_logger(__name__)
 
@@ -63,6 +64,7 @@ class TradingConsumer(AsyncWebsocketConsumer):
         candles = await CandleService.get_recent_candles(
             symbol=self.symbol,
             limit=100,
+            compact=True,
         )
         levels = await LevelService.get_active_levels(symbol=self.symbol)
 
@@ -75,6 +77,95 @@ class TradingConsumer(AsyncWebsocketConsumer):
                     "levels": levels,
                 },
             ),
+        )
+
+    async def candle_update(self, event: dict) -> None:
+        """Handle candle update from channel layer."""
+        await self.send(
+            json.dumps(
+                {
+                    "type": "candle",
+                    "event_id": event.get("event_id"),
+                    "data": event.get("data"),
+                },
+            ),
+        )
+
+    async def level_update(self, event: dict) -> None:
+        """Handle level update from channel layer."""
+        await self.send(
+            json.dumps(
+                {
+                    "type": "level",
+                    "event_id": event.get("event_id"),
+                    "data": event.get("data"),
+                },
+            ),
+        )
+
+
+class MultiTradingConsumer(AsyncWebsocketConsumer):
+    """WebSocket consumer для всех торговых пар одновременно."""
+
+    async def connect(self) -> None:
+        self.symbols = SUPPORTED_SYMBOLS
+        self.room_group_names = [f"trading_{sym}" for sym in self.symbols]
+
+        for group_name in self.room_group_names:
+            await self.channel_layer.group_add(group_name, self.channel_name)
+
+        await self.accept()
+
+        logger.info(
+            "websocket_multi_connected",
+            symbols=list(self.symbols),
+            channel=self.channel_name,
+        )
+
+        await self.send_snapshot()
+
+    async def disconnect(self, close_code: int) -> None:
+        for group_name in self.room_group_names:
+            await self.channel_layer.group_discard(group_name, self.channel_name)
+
+        logger.info(
+            "websocket_multi_disconnected",
+            symbols=list(self.symbols),
+            close_code=close_code,
+        )
+
+    async def receive(self, text_data: str) -> None:
+        """Handle incoming messages from client."""
+        try:
+            data = json.loads(text_data)
+            message_type = data.get("type")
+
+            if message_type == "ping":
+                await self.send(json.dumps({"type": "pong"}))
+
+        except json.JSONDecodeError:
+            await self.send(
+                json.dumps({"type": "error", "message": "Invalid JSON"})
+            )
+
+    async def send_snapshot(self) -> None:
+        """Send initial snapshot of candles and levels for all symbols."""
+        from api.trading.services.candles import CandleService
+        from api.trading.services.levels import LevelService
+
+        snapshot_data: dict[str, dict] = {}
+
+        for symbol in self.symbols:
+            candles = await CandleService.get_recent_candles(
+                symbol=symbol,
+                limit=100,
+                compact=True,
+            )
+            levels = await LevelService.get_active_levels(symbol=symbol)
+            snapshot_data[symbol] = {"candles": candles, "levels": levels}
+
+        await self.send(
+            json.dumps({"type": "snapshot", "data": snapshot_data}),
         )
 
     async def candle_update(self, event: dict) -> None:

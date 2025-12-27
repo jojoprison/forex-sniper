@@ -35,8 +35,17 @@ class CandleService:
         cls,
         symbol: str,
         limit: int = 100,
-    ) -> list[dict]:
-        """Получить последние N свечей для символа."""
+        *,
+        compact: bool = False,
+    ) -> list[dict] | list[list]:
+        """Получить последние N свечей для символа.
+
+        Args:
+            symbol: Торговая пара
+            limit: Количество свечей
+            compact: Если True, возвращает компактный формат [o, h, l, c, v, t]
+
+        """
         from api.trading.models import Candle
 
         candles = await sync_to_async(
@@ -44,8 +53,6 @@ class CandleService:
                 Candle.objects.filter(symbol=symbol.upper())
                 .order_by("-timestamp")[:limit]
                 .values(
-                    "id",
-                    "symbol",
                     "timestamp",
                     "open",
                     "high",
@@ -56,16 +63,27 @@ class CandleService:
             ),
         )()
 
+        if compact:
+            return [
+                [
+                    str(c["open"]),
+                    str(c["high"]),
+                    str(c["low"]),
+                    str(c["close"]),
+                    c["volume"],
+                    _to_local_isoformat(c["timestamp"]),
+                ]
+                for c in reversed(candles)
+            ]
+
         return [
             {
-                "id": c["id"],
-                "symbol": c["symbol"],
-                "timestamp": _to_local_isoformat(c["timestamp"]),
                 "open": str(c["open"]),
                 "high": str(c["high"]),
                 "low": str(c["low"]),
                 "close": str(c["close"]),
                 "volume": c["volume"],
+                "timestamp": _to_local_isoformat(c["timestamp"]),
             }
             for c in reversed(candles)
         ]

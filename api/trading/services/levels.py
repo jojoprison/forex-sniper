@@ -305,9 +305,10 @@ class LevelService:
 
         created_resistance = 0
         created_support = 0
+        created_levels: list[tuple[int, str, str]] = []  # (id, level_type, price)
 
         for candle, price in resistance_levels:
-            _, created = await sync_to_async(
+            level, created = await sync_to_async(
                 SupportResistanceLevel.objects.get_or_create,
             )(
                 symbol=symbol.upper(),
@@ -318,9 +319,10 @@ class LevelService:
             )
             if created:
                 created_resistance += 1
+                created_levels.append((level.id, "resistance", str(price)))
 
         for candle, price in support_levels:
-            _, created = await sync_to_async(
+            level, created = await sync_to_async(
                 SupportResistanceLevel.objects.get_or_create,
             )(
                 symbol=symbol.upper(),
@@ -331,6 +333,10 @@ class LevelService:
             )
             if created:
                 created_support += 1
+                created_levels.append((level.id, "support", str(price)))
+
+        # Публикуем события о созданных уровнях
+        await cls._publish_created_levels(symbol, created_levels)
 
         # Проверяем пробития активных уровней по всем свечам после их формирования
         breakouts_count = await cls._check_historical_breakouts(symbol, candles)
@@ -348,3 +354,28 @@ class LevelService:
             "support": created_support,
             "breakouts": breakouts_count,
         }
+
+    @classmethod
+    async def _publish_created_levels(
+        cls,
+        symbol: str,
+        created_levels: list[tuple[int, str, str]],
+    ) -> None:
+        """Опубликовать события о созданных уровнях."""
+        from decimal import Decimal
+
+        from api.trading.events.publisher import event_publisher
+        from api.trading.events.types import LevelUpdated
+
+        channel = f"trading_{symbol.upper()}"
+
+        for level_id, level_type, price in created_levels:
+            event = LevelUpdated(
+                symbol=symbol.upper(),
+                level_id=level_id,
+                level_type=level_type,
+                price=Decimal(price),
+                is_active=True,
+                action="created",
+            )
+            await event_publisher.publish(channel, event)

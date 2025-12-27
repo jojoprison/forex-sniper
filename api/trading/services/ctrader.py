@@ -10,6 +10,7 @@ from typing import Any
 from uuid import uuid4
 
 from api.config.logging import get_logger
+from api.trading.constants import BASE_PRICES
 from api.trading.events.handlers import handle_candle_received
 from api.trading.events.types import CandleReceived
 
@@ -310,11 +311,7 @@ class CTraderClient:
             limit=limit,
         )
 
-        base_prices = {
-            "EURUSD": Decimal("1.08500"),
-            "USDJPY": Decimal("149.500"),
-        }
-        base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
+        base_price = Decimal(BASE_PRICES.get(symbol.upper(), "1.00000"))
 
         now = datetime.now(tz=UTC)
         count = 0
@@ -324,8 +321,9 @@ class CTraderClient:
         for i in range(limit):
             timestamp = now - timedelta(minutes=limit - i)
 
+            # Volatility based on pair type (JPY pairs have higher pip value)
             volatility = (
-                Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+                Decimal("0.05") if "JPY" in symbol.upper() else Decimal("0.0005")
             )
             change = Decimal(str(random.uniform(-1, 1))) * volatility
 
@@ -568,16 +566,13 @@ class CTraderClient:
 
         logger.info("starting_simulated_live_feed", symbol=symbol)
 
-        base_prices = {
-            "EURUSD": Decimal("1.08500"),
-            "USDJPY": Decimal("149.500"),
-        }
-        base_price = base_prices.get(symbol.upper(), Decimal("1.00000"))
+        base_price = Decimal(BASE_PRICES.get(symbol.upper(), "1.00000"))
         correlation_id = str(uuid4())
 
         while True:
+            # Volatility based on pair type (JPY pairs have higher pip value)
             volatility = (
-                Decimal("0.0005") if symbol == "EURUSD" else Decimal("0.05")
+                Decimal("0.05") if "JPY" in symbol.upper() else Decimal("0.0005")
             )
             change = Decimal(str(random.uniform(-1, 1))) * volatility
 
@@ -611,7 +606,18 @@ class CTraderClient:
 
     async def get_symbols(self) -> list[dict]:
         """Получить список доступных символов."""
+        from api.trading.constants import SUPPORTED_SYMBOLS
+
+        descriptions = {
+            "EURUSD": "Euro vs US Dollar",
+            "GBPUSD": "British Pound vs US Dollar",
+            "AUDUSD": "Australian Dollar vs US Dollar",
+            "NZDUSD": "New Zealand Dollar vs US Dollar",
+            "USDJPY": "US Dollar vs Japanese Yen",
+            "USDCAD": "US Dollar vs Canadian Dollar",
+            "USDCHF": "US Dollar vs Swiss Franc",
+        }
         return [
-            {"symbol": "EURUSD", "description": "Euro vs US Dollar"},
-            {"symbol": "USDJPY", "description": "US Dollar vs Japanese Yen"},
+            {"symbol": sym, "description": descriptions.get(sym, sym)}
+            for sym in SUPPORTED_SYMBOLS
         ]

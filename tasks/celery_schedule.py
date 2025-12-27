@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from celery.schedules import crontab
 
+from api.trading.constants import SUPPORTED_SYMBOLS
+
 beat_schedule: dict[str, dict] = {
     # Every 10 minutes: sync LLM config cache
     "sync-llm-config-every-10-min": {
@@ -37,18 +39,13 @@ beat_schedule: dict[str, dict] = {
         "schedule": crontab(hour=3, minute=0),
         "options": {"queue": "trading"},
     },
-    # Trading: start live feed for EURUSD at startup and every hour (in case of restart)
-    "start-live-feed-eurusd": {
-        "task": "api.trading.tasks.start_live_feed",
-        "schedule": crontab(minute=1),
-        "args": ["EURUSD"],
-        "options": {"queue": "trading"},
-    },
-    # Trading: start live feed for USDJPY at startup and every hour (in case of restart)
-    "start-live-feed-usdjpy": {
-        "task": "api.trading.tasks.start_live_feed",
-        "schedule": crontab(minute=1),
-        "args": ["USDJPY"],
-        "options": {"queue": "trading"},
-    },
 }
+
+# Trading: start live feed for all supported symbols (hourly restart)
+for symbol in SUPPORTED_SYMBOLS:
+    beat_schedule[f"start-live-feed-{symbol.lower()}"] = {
+        "task": "api.trading.tasks.start_live_feed",
+        "schedule": crontab(minute=1),
+        "args": [symbol],
+        "options": {"queue": "trading"},
+    }

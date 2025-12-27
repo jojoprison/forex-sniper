@@ -7,6 +7,7 @@ from celery import shared_task
 from django.utils import timezone
 
 from api.config.logging import get_logger
+from api.trading.constants import SUPPORTED_SYMBOLS
 
 logger = get_logger(__name__)
 
@@ -21,7 +22,7 @@ def sync_historical_data(symbol: str | None = None) -> dict:
     """
     from api.trading.services.ctrader import CTraderClient
 
-    symbols = [symbol] if symbol else ["EURUSD", "USDJPY"]
+    symbols = [symbol] if symbol else list(SUPPORTED_SYMBOLS)
     results = {}
 
     for sym in symbols:
@@ -49,7 +50,7 @@ def recalculate_levels(symbol: str | None = None) -> dict:
     """
     from api.trading.services.levels import LevelService
 
-    symbols = [symbol] if symbol else ["EURUSD", "USDJPY"]
+    symbols = [symbol] if symbol else list(SUPPORTED_SYMBOLS)
     results = {}
 
     for sym in symbols:
